@@ -61,5 +61,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
+  },
+  "dependencies": {
+    "undici": "^7.30.3"
   }
 }

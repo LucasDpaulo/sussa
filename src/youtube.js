@@ -12,7 +12,8 @@ const periods = [['all', 'Todos'], ['day', 'Dia'], ['night', 'Noite']];
 export function initYouTubeCatalog({ preferences, save, toast, play }) {
   const prefs = preferences.youtube = { category: 'study', period: 'all', ...preferences.youtube };
   delete prefs.collection;
-  if (prefs.category !== 'link' && !categories.some(c => c.id === prefs.category)) prefs.category = 'study';
+  if (!Array.isArray(prefs.favorites)) prefs.favorites = [];
+  if (!['favorites', 'link'].includes(prefs.category) && !categories.some(c => c.id === prefs.category)) prefs.category = 'study';
   const feeds = new Map();
   let request = 0;
   let paging = null;
@@ -21,7 +22,8 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'youtube-catalog';
   dialog.innerHTML = `<header><h2>Explorar YouTube</h2><button data-close aria-label="Fechar">×</button></header>
-    <div class="yt-filters"><div class="yt-tabs" role="group" aria-label="Categoria">${categories.map(c => `<button type="button" data-yt-category="${c.id}">${c.title}</button>`).join('')}<button type="button" data-yt-category="link">Link</button></div>
+    <div class="yt-filters"><div class="yt-category-row"><div class="yt-tabs" role="group" aria-label="Categoria">${categories.map(c => `<button type="button" data-yt-category="${c.id}">${c.title}</button>`).join('')}<button type="button" data-yt-category="link">Link</button><button type="button" data-yt-category="favorites" title="Favoritos" aria-label="Favoritos">★</button></div>
+    <button type="button" id="yt-refresh" title="Mostrar outras opções" aria-label="Mostrar outras opções"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1.8 7.2M20 5v5h-5"/></svg></button></div>
     <div class="yt-tabs yt-period" role="group" aria-label="Período">${periods.map(([id, label]) => `<button type="button" data-yt-period="${id}">${label}</button>`).join('')}</div></div>
     <form id="yt-link-form" hidden>
       <label for="yt-link-url">Link do vídeo do YouTube</label>
@@ -99,10 +101,49 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
       play(video, { music: Boolean(category.music) });
       dialog.close();
     };
-    return button;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'yt-option';
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'yt-star';
+    star.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7.1-6.3-3.4-6.3 3.4 1.2-7.1-5.1-5 7.1-1Z"/></svg>`;
+    function updateStar() {
+      const saved = prefs.favorites.some(item => item.id === video.id);
+      star.title = saved ? 'Remover dos favoritos' : 'Adicionar aos favoritos';
+      star.setAttribute('aria-label', star.title + ': ' + video.title);
+      star.setAttribute('aria-pressed', String(saved));
+    }
+    star.onclick = () => {
+      const index = prefs.favorites.findIndex(item => item.id === video.id);
+      if (index >= 0) prefs.favorites.splice(index, 1);
+      else prefs.favorites.unshift({ ...video, music: Boolean(category.music) });
+      save();
+      if (prefs.category === 'favorites') render();
+      else {
+        updateStar();
+        if (index < 0 && !reducedMotion.matches) {
+          star.animate([
+            { transform: 'scale(.85)' },
+            { transform: 'scale(1.35)', offset: .45 },
+            { transform: 'scale(1)' }
+          ], { duration: 300, easing: 'ease-out' });
+        }
+      }
+    };
+    updateStar();
+    wrapper.append(button, star);
+    return wrapper;
   }
 
   const more = $('#yt-more');
+  const refresh = $('#yt-refresh');
+  refresh.onclick = () => {
+    if (!paging || paging.busy) return;
+    paging.replace = true;
+    if (more.disabled) paging.seen.clear();
+    dialog.scrollTop = 0;
+    loadMore();
+  };
   more.onclick = () => loadMore();
   dialog.addEventListener('scroll', () => {
     if (!more.hidden && !more.disabled && dialog.scrollHeight - dialog.scrollTop - dialog.clientHeight < 450) loadMore();
@@ -113,6 +154,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     const state = paging;
     if (!state || state.busy || state.current !== request) return;
     state.busy = true;
+    refresh.disabled = true;
     more.disabled = true;
     more.textContent = 'Carregando mais vídeos…';
     let failed = false;
@@ -133,7 +175,9 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
       }
       const batch = candidates.slice(0, 30);
       const cards = batch.map(video => { state.seen.add(video.id); return card(video, state.category); });
-      if (state.replace) {
+      if (state.replace && cards.length === 0 && state.seen.size) {
+        state.replace = false;
+      } else if (state.replace) {
         grid.replaceChildren(...cards);
         state.replace = false;
         finishUpdate();
@@ -149,7 +193,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
       if (state.replace) finishUpdate();
       $('#yt-status').textContent = 'Não foi possível carregar mais vídeos. Tente novamente.';
       more.textContent = 'Tentar novamente'; more.disabled = false;
-    } finally { state.busy = false; }
+    } finally { state.busy = false; if (state.current === request) refresh.disabled = false; }
   }
 
   async function render() {
@@ -159,6 +203,14 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     dialog.scrollTop = 0;
     dialog.querySelectorAll('[data-yt-category]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ytCategory === prefs.category));
     linkForm.hidden = prefs.category !== 'link';
+    refresh.hidden = prefs.category === 'link' || prefs.category === 'favorites';
+    if (prefs.category === 'favorites') {
+      $('.yt-period').hidden = true;
+      grid.replaceChildren(...prefs.favorites.map(video => card(video, video)));
+      finishUpdate();
+      $('#yt-status').textContent = prefs.favorites.length ? '' : 'Marque a estrela de um vídeo para salvá-lo aqui.';
+      return;
+    }
     if (!linkForm.hidden) {
       $('.yt-period').hidden = true;
       grid.replaceChildren();

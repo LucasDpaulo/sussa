@@ -65,7 +65,15 @@ app.whenReady().then(async () => {
       const previousCalls = calls.length;
       $('[data-yt-category=study]').click();
       if(calls.length!==previousCalls || $('#yt-grid').inert)throw Error('Selected category triggered another load');
-      return 'PASS: scrolling, pagination, deduplication, retry, smooth category switching, stale responses and repeated selection';
+      const firstVideo = $('.yt-card').dataset.video;
+      $('.yt-star').click();
+      $('#yt-refresh').click();
+      await wait(()=> !$('#yt-refresh').disabled && $('.yt-card').dataset.video !== firstVideo);
+      $('[data-yt-category=favorites]').click();
+      if(count()!==1 || $('.yt-card').dataset.video!==firstVideo)throw Error('Favorite missing');
+      $('.yt-star').click();
+      if(count() || !$('#yt-status').textContent.includes('estrela'))throw Error('Favorite removal failed');
+      return 'PASS: refresh, favorites, scrolling, pagination, deduplication, retry, smooth category switching, stale responses and repeated selection';
     })()`));
   } catch (error) { console.error(error); process.exitCode = 1; }
   finally { clearTimeout(timeout); app.quit(); }

@@ -291,3 +291,18 @@
   .workspace #viewport-1-winner-stats #chart-unit{display:none}
   .workspace .sound-row{gap:8px}
 }
+
+.workspace .yt-option{position:relative;min-width:0}
+.workspace .yt-option .yt-card{width:100%}
+.workspace #youtube-catalog .yt-star{position:absolute;right:5px;top:5px;border:0;background:transparent;box-shadow:none;color:white;text-shadow:none;opacity:0;display:grid;place-items:center;width:36px;height:36px;padding:0;fill:none;backdrop-filter:none}
+.workspace #youtube-catalog .yt-option:hover .yt-star,
+.workspace #youtube-catalog .yt-star:focus-visible{opacity:1}
+@media (hover:none){.workspace #youtube-catalog .yt-star{opacity:1}}
+.workspace #youtube-catalog .yt-star:is(:hover,:focus-visible,[aria-pressed=true]){color:#ffda45}
+.workspace #youtube-catalog .yt-star[aria-pressed=true]{fill:currentColor}
+@media (prefers-reduced-motion:no-preference){
+  .workspace #youtube-catalog .yt-star{transition:opacity 160ms ease,color 120ms ease}
+}
+.workspace .yt-category-row{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%}
+.workspace #youtube-catalog #yt-refresh:not([hidden]){display:grid;place-items:center}
+.workspace #youtube-catalog #yt-refresh{flex:none;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font-size:18px}

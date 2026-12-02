@@ -1,5 +1,7 @@
 // Catálogo do YouTube sem chave de API: cada canal tem um feed público com os 15 envios mais recentes.
 // O prefixo UULF no lugar de UC devolve só vídeos longos, sem Shorts nem lives.
+const { Agent, fetch } = require('undici');
+const dispatcher = new Agent({ maxHeaderSize: 64 * 1024 });
 const cache = new Map();
 const TTL = 3 * 60 * 60 * 1000;
 const channelId = /^UC[\w-]{22}$/;
@@ -23,7 +25,7 @@ function parseFeed(xml) {
 }
 
 async function request(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'Accept-Language': 'pt-BR,en;q=0.8' } });
+  const response = await fetch(url, { dispatcher, signal: AbortSignal.timeout(10000), headers: { 'Accept-Language': 'pt-BR,en;q=0.8' } });
   return response;
 }
 
@@ -104,7 +106,7 @@ async function channelPage(id, cursor = null) {
     if (!next || next.id !== id) throw new Error('Página expirada; reabra o catálogo');
     context = next.context;
     const response = await fetch('https://www.youtube.com/youtubei/v1/browse', {
-      method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' },
+      dispatcher, method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ context, continuation: next.token })
     });
     if (!response.ok) throw new Error('Não foi possível carregar mais vídeos');
