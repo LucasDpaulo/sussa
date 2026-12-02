@@ -66,9 +66,10 @@ app.whenReady().then(async () => {
       $('[data-yt-category=study]').click();
       if(calls.length!==previousCalls || $('#yt-grid').inert)throw Error('Selected category triggered another load');
       const firstVideo = $('.yt-card').dataset.video;
+      const previousOrder = [...document.querySelectorAll('.yt-card')].map(card => card.dataset.video).join();
       $('.yt-star').click();
       $('#yt-refresh').click();
-      await wait(()=> !$('#yt-refresh').disabled && $('.yt-card').dataset.video !== firstVideo);
+      await wait(()=> !$('#yt-refresh').disabled && [...document.querySelectorAll('.yt-card')].map(card => card.dataset.video).join() !== previousOrder);
       $('[data-yt-category=favorites]').click();
       if(count()!==1 || $('.yt-card').dataset.video!==firstVideo)throw Error('Favorite missing');
       $('.yt-star').click();

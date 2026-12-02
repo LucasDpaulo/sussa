@@ -1,5 +1,5 @@
 import { embedUrl } from './core.js';
-import { categories, pickVideos } from './youtube-catalog.js';
+import { categories, pickVideos, refreshVideos } from './youtube-catalog.js';
 
 // No desktop, o processo principal busca os feeds; na versão web, o servidor local faz isso.
 const api = window.desktopYouTube ?? {
@@ -140,9 +140,8 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
   refresh.onclick = () => {
     if (!paging || paging.busy) return;
     paging.replace = true;
-    if (more.disabled) paging.seen.clear();
     dialog.scrollTop = 0;
-    loadMore();
+    loadMore(true);
   };
   more.onclick = () => loadMore();
   dialog.addEventListener('scroll', () => {
@@ -150,7 +149,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
   });
   dialog.addEventListener('close', () => { request++; paging = null; grid.inert = false; grid.classList.remove('is-updating'); grid.removeAttribute('aria-busy'); });
 
-  async function loadMore() {
+  async function loadMore(shuffle = false) {
     const state = paging;
     if (!state || state.busy || state.current !== request) return;
     state.busy = true;
@@ -161,8 +160,11 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     try {
       let candidates = pickVideos(state.category, state.channels.map(c => c.videos), state.period, Infinity).filter(v => !state.seen.has(v.id));
       // Uma rodada por interação: filtros estreitos podem não encontrar itens nesta página.
-      if (candidates.length < 30) {
-        const pending = state.channels.filter(c => !c.done);
+      const quota = Math.ceil(30 / state.channels.length);
+      const matching = channel => pickVideos(state.category, [channel.videos], state.period, Infinity);
+      const pending = state.channels.filter(channel => !channel.done && (candidates.length < 30 ||
+        (shuffle && matching(channel).filter(video => !state.seen.has(video.id)).length < quota)));
+      if (pending.length) {
         const results = await Promise.allSettled(pending.map(async channel => {
           const page = await api.page(channel.id, channel.cursor);
           channel.videos.push(...page.videos);
@@ -173,7 +175,8 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
         if (state.current !== request) return;
         candidates = pickVideos(state.category, state.channels.map(c => c.videos), state.period, Infinity).filter(v => !state.seen.has(v.id));
       }
-      const batch = candidates.slice(0, 30);
+      const visible = new Set([...grid.querySelectorAll('[data-video]')].map(button => button.dataset.video));
+      const batch = shuffle ? refreshVideos(state.channels.map(matching), state.seen, visible) : candidates.slice(0, 30);
       const cards = batch.map(video => { state.seen.add(video.id); return card(video, state.category); });
       if (state.replace && cards.length === 0 && state.seen.size) {
         state.replace = false;
@@ -182,7 +185,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
         state.replace = false;
         finishUpdate();
       } else grid.append(...cards);
-      const hasMore = candidates.length > batch.length || state.channels.some(c => !c.done);
+      const hasMore = candidates.some(video => !state.seen.has(video.id)) || state.channels.some(c => !c.done);
       more.hidden = !hasMore;
       $('#yt-status').textContent = failed ? 'Alguns canais não responderam. Tente carregar mais novamente.' : !state.seen.size ? (hasMore ? 'Nenhum resultado nesta página. Continue buscando mais vídeos.' : 'Nenhum vídeo encontrado com esse filtro.') : '';
       more.textContent = failed ? 'Tentar carregar mais vídeos' : 'Carregar mais vídeos';

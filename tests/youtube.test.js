@@ -63,3 +63,19 @@ test('rain category keeps rain and thunderstorms, excludes unrelated scenery and
   assert.deepEqual(pickVideos(rain, [videos]).map(v => v.title), [titles[0], titles[1], titles[2], titles[6]]);
   assert.deepEqual(pickVideos(rain, [videos], 'night').map(v => v.title), [titles[0]]);
 });
+
+test('refresh keeps smaller channels represented over 100 consecutive clicks', async () => {
+  const { refreshVideos } = await import('../src/youtube-catalog.js');
+  const feeds = [100, 6, 6].map((size, channel) =>
+    Array.from({ length: size }, (_, i) => ({ id: channel + ':' + i, channel })));
+  const seen = new Set();
+  let visible = new Set();
+  for (let click = 0; click < 100; click++) {
+    const batch = refreshVideos(feeds, seen, visible, 9);
+    const ids = new Set(batch.map(video => video.id));
+    assert.equal(ids.size, 9);
+    for (const feed of feeds) assert.equal(feed.filter(video => ids.has(video.id)).length, 3);
+    for (const id of ids) { assert.ok(!visible.has(id)); seen.add(id); }
+    visible = ids;
+  }
+});

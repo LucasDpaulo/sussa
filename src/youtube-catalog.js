@@ -67,3 +67,40 @@ export function pickVideos(category, feeds, period = 'all', limit = 30) {
   }
   return result;
 }
+
+function shuffled(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// Em cada canal, prioriza inéditos e deixa os vídeos da grade atual por último.
+export function refreshVideos(feeds, seen, visible, limit = 30) {
+  const queues = shuffled(feeds).map(feed => {
+    const unseen = [], previous = [], current = [];
+    for (const video of shuffled(feed)) {
+      if (visible.has(video.id)) current.push(video);
+      else if (seen.has(video.id)) previous.push(video);
+      else unseen.push(video);
+    }
+    return unseen.concat(previous, current).values();
+  });
+  const selected = new Map();
+  let added;
+  do {
+    added = false;
+    for (const queue of queues) {
+      for (const video of queue) {
+        if (selected.has(video.id)) continue;
+        selected.set(video.id, video);
+        added = true;
+        break;
+      }
+      if (selected.size === limit) return [...selected.values()];
+    }
+  } while (added);
+  return [...selected.values()];
+}
