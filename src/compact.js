@@ -48,6 +48,22 @@ export function initCompact({ toast, state }) {
   if ($('#bar-play')) new MutationObserver(syncVideoControl).observe($('#bar-play'), { childList:true, attributes:true, attributeFilter:['title'] });
 
   let snapshot = null, active = false, pinned = false, busy = false;
+  let idleTimer;
+  function hideControls() {
+    clearTimeout(idleTimer);
+    document.body.classList.remove('compact-controls-visible');
+  }
+  function showControls() {
+    if (!active) return;
+    document.body.classList.add('compact-controls-visible');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(hideControls, 2000);
+  }
+  document.addEventListener('pointermove', showControls);
+  document.addEventListener('pointerdown', showControls);
+  document.documentElement.addEventListener('pointerleave', hideControls);
+  window.addEventListener('blur', hideControls);
+
   function prepare() {
     if (snapshot) return;
     snapshot = [...document.querySelectorAll('#workspace-ui > .floating-panel')].map(panel => ({ panel, style: panel.getAttribute('style'), hidden: panel.hidden, inert: panel.inert }));
@@ -61,6 +77,7 @@ export function initCompact({ toast, state }) {
     active = state.active; pinned = state.pinned;
     if (active) prepare();
     else if (snapshot) {
+      hideControls();
       document.body.classList.remove('compact-mode');
       for (const item of snapshot) {
         if (item.style === null) item.panel.removeAttribute('style'); else item.panel.setAttribute('style', item.style);

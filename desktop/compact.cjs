@@ -1,6 +1,8 @@
 // Reutiliza a janela existente para manter o timer, os players e o armazenamento.
 function createCompactWindow(window, screen, notify, { pinSupported = true } = {}) {
   let previous = null;
+  let compactPinned = false;
+  let compactBounds = null;
   let busy = false;
   const state = () => ({ active: previous !== null, pinned: pinSupported && previous !== null && window.isAlwaysOnTop(), pinSupported });
   const publish = () => { const value = state(); notify(value); return value; };
@@ -20,11 +22,21 @@ function createCompactWindow(window, screen, notify, { pinSupported = true } = {
         }
         if (saved.maximized) window.unmaximize();
         previous = saved;
-        const area = screen.getDisplayMatching(saved.bounds).workArea;
+        const area = screen.getDisplayMatching(compactBounds || saved.bounds).workArea;
         window.setMinimumSize(260, 72);
-        window.setBounds({ x: Math.max(area.x, area.x + area.width - 440), y: Math.max(area.y, area.y + area.height - 340), width: 420, height: 300 });
-        window.setAlwaysOnTop(false);
+        const width = Math.min(compactBounds?.width ?? 420, area.width);
+        const height = Math.min(compactBounds?.height ?? 300, area.height);
+        const right = area.x + area.width - width;
+        const bottom = area.y + area.height - height;
+        window.setBounds({
+          x: Math.max(area.x, Math.min(compactBounds?.x ?? right - 20, right)),
+          y: Math.max(area.y, Math.min(compactBounds?.y ?? bottom - 40, bottom)),
+          width, height
+        });
+        window.setAlwaysOnTop(compactPinned);
       } else {
+        compactPinned = pinSupported && window.isAlwaysOnTop();
+        compactBounds = window.getNormalBounds();
         const saved = previous;
         previous = null;
         window.setAlwaysOnTop(saved.pinned);

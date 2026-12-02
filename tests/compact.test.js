@@ -24,11 +24,14 @@ test('compact mode can resize and pin without losing the original window bounds'
   assert.equal(window.getNormalBounds().width, 420);
   compact.pin(true); assert.ok(window.isAlwaysOnTop());
   compact.pin(false); assert.ok(!window.isAlwaysOnTop());
-  window.setBounds({ x: 500, y: 200, width: 640, height: 400 });
+  const resized = { x: 500, y: 200, width: 260, height: 72 };
+  window.setBounds(resized);
   await compact.toggle();
   assert.deepEqual(window.getNormalBounds(), original);
   assert.deepEqual(window.getMinimumSize(), [390, 600]);
   compact.pin(true); assert.ok(!window.isAlwaysOnTop());
+  await compact.toggle();
+  assert.deepEqual(window.getNormalBounds(), resized);
 });
 test('restores fullscreen and maximized states after compact mode', async () => {
   for (const initial of [{ maximized: true }, { fullscreen: true }]) {
@@ -47,4 +50,16 @@ test('unsupported backends never report an active pin', async () => {
   await compact.toggle();
   assert.deepEqual(compact.pin(true), {active:true,pinned:false,pinSupported:false});
   assert.equal(window.isAlwaysOnTop(),false);
+});
+
+test('remembers the compact pin separately from the normal window', async () => {
+  const { window, compact } = setup();
+  await compact.toggle();
+  for (const pinned of [true, false]) {
+    compact.pin(pinned);
+    await compact.toggle();
+    assert.equal(window.isAlwaysOnTop(), false);
+    assert.equal((await compact.toggle()).pinned, pinned);
+    assert.equal(window.isAlwaysOnTop(), pinned);
+  }
 });
