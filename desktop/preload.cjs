@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('desktopYouTube', {
   channel: id => ipcRenderer.invoke('youtube:channel', id),
   embeddable: id => ipcRenderer.invoke('youtube:embeddable', id)
 });
-contextBridge.exposeInMainWorld('desktopApp', { openDataFolder: () => ipcRenderer.send('app:open-data') });
+contextBridge.exposeInMainWorld('desktopApp', { update: () => ipcRenderer.invoke('app:update'), openDataFolder: () => ipcRenderer.send('app:open-data') });
 
 contextBridge.exposeInMainWorld('desktopCompact', {
   control: action => ipcRenderer.invoke('window:control', action),

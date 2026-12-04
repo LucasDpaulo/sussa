@@ -29,6 +29,8 @@
     },
     "files": [
       "desktop/**",
+      "install.sh",
+      "install.ps1",
       "src/**",
       "index.html",
       "assets/forest-trail.webp",

@@ -60,6 +60,20 @@ export function initWorkspace({state, save, toast}) {
   settings.querySelector('[data-close]').onclick=()=>settings.close();
   $('#notify').onclick=async()=>{if(!('Notification'in window))return toast('Este navegador não oferece notificações.');toast(await Notification.requestPermission()==='granted'?'Avisos ativados.':'Avisos não autorizados.');};
   if(window.desktopApp){const data=document.createElement('button');data.id='open-data';data.type='button';data.textContent='Abrir pasta dos dados';data.onclick=()=>window.desktopApp.openDataFolder();$('#notify').after(data);}
+  if (window.desktopApp?.update) {
+    const update = document.createElement('button');
+    update.type = 'button';
+    update.textContent = 'Atualizar e reiniciar';
+    update.onclick = async () => {
+      update.disabled = true;
+      try {
+        const error = await window.desktopApp.update();
+        if (error) toast(error);
+      } catch { toast('Não foi possível iniciar a atualização.'); }
+      finally { update.disabled = false; }
+    };
+    settings.append(update);
+  }
   $('#appearance').onclick=()=>{wake();settings.showModal();};
   $('#surface-style').value=preferences.surfaceStyle;
   $('#surface-style').onchange=e=>{

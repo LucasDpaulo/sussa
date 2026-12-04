@@ -111,6 +111,20 @@ else {
     ipcMain.handle('youtube:page', (event, id, cursor) => { if (!trusted(event)) throw new Error('Acesso inválido'); return youtube.channelPage(String(id), cursor ?? null); });
     ipcMain.handle('youtube:channel', (event, id) => { if (!trusted(event)) throw new Error('Acesso inválido'); return youtube.channelVideos(String(id)); });
     ipcMain.handle('youtube:embeddable', (event, id) => { if (!trusted(event)) throw new Error('Acesso inválido'); return youtube.embeddable(String(id)); });
+    let updating = false;
+    ipcMain.handle('app:update', guarded(async () => {
+      if (!app.isPackaged) return 'A atualização está disponível no aplicativo instalado.';
+      if (updating) return;
+      updating = true;
+      try {
+        await require('./update.cjs').startUpdate(root);
+        app.quit();
+      } catch (error) {
+        updating = false;
+        console.error(error);
+        return 'Não foi possível iniciar o atualizador no terminal.';
+      }
+    }));
     ipcMain.on('app:open-data', event => { if (trusted(event)) shell.openPath(app.getPath('userData')); });
     ipcMain.on('audio:set', (event, info) => {
       if (!audioPanel || event.sender !== audioPanel.webContents || !info || !['master', 'video'].includes(info.kind) || !Number.isFinite(info.value)) return;
