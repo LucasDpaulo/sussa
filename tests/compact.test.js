@@ -7,6 +7,7 @@ function setup({ maximized = false, fullscreen = false } = {}) {
   const window = new EventEmitter();
   let bounds = { x: 120, y: 90, width: 1000, height: 700 }, minimum = [390, 600], top = false;
   Object.assign(window, {
+    setSkipTaskbar: value => { window.skipTaskbar = value; },
     getNormalBounds: () => ({ ...bounds }), isMaximized: () => maximized, isFullScreen: () => fullscreen,
     getMinimumSize: () => [...minimum], isAlwaysOnTop: () => top,
     setMinimumSize: (...value) => { minimum = value; }, setBounds: value => { bounds = value; },
@@ -22,12 +23,14 @@ test('compact mode can resize and pin without losing the original window bounds'
   assert.deepEqual(await compact.toggle(), { active: true, pinned: false, pinSupported: true });
   assert.deepEqual(window.getMinimumSize(), [260, 72]);
   assert.equal(window.getNormalBounds().width, 420);
+  if (process.platform === "linux") assert.equal(window.skipTaskbar, true);
   compact.pin(true); assert.ok(window.isAlwaysOnTop());
   compact.pin(false); assert.ok(!window.isAlwaysOnTop());
   const resized = { x: 500, y: 200, width: 260, height: 72 };
   window.setBounds(resized);
   await compact.toggle();
   assert.deepEqual(window.getNormalBounds(), original);
+  if (process.platform === "linux") assert.equal(window.skipTaskbar, false);
   assert.deepEqual(window.getMinimumSize(), [390, 600]);
   compact.pin(true); assert.ok(!window.isAlwaysOnTop());
   await compact.toggle();

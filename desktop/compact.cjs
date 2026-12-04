@@ -46,6 +46,7 @@ function createCompactWindow(window, screen, notify, { pinSupported = true } = {
         if (saved.maximized) window.maximize();
         if (saved.fullscreen) window.setFullScreen(true);
       }
+      if (process.platform === "linux") window.setSkipTaskbar(previous !== null);
       return publish();
     } finally { busy = false; }
   }
