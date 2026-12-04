@@ -8,6 +8,7 @@
     "start": "node server.mjs",
     "test": "node --test",
     "desktop": "electron .",
+    "prepack:linux": "mkdir -p artifacts && cc -O2 -Wall -Wextra scripts/x11-taskbar.c -o artifacts/x11-taskbar -lX11",
     "pack:linux": "electron-builder --linux AppImage deb --publish never",
     "pack:windows": "electron-builder --win nsis --publish never",
     "test:desktop": "node scripts/desktop-smoke.mjs",
@@ -45,6 +46,7 @@
       "artifactName": "sussa-${version}-${arch}.${ext}"
     },
     "linux": {
+      "extraResources": [{ "from": "artifacts/x11-taskbar", "to": "x11-taskbar" }],
       "icon": "build/icons",
       "category": "Office",
       "executableName": "sussa",

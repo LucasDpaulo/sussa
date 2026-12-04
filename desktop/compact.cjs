@@ -1,7 +1,7 @@
 // Reutiliza a janela existente para manter o timer, os players e o armazenamento.
-function createCompactWindow(window, screen, notify, { pinSupported = true } = {}) {
+function createCompactWindow(window, screen, notify, { pinSupported = true, syncTaskbar } = {}) {
   let previous = null;
-  let compactPinned = false;
+  let compactPinned = pinSupported;
   let compactBounds = null;
   let busy = false;
   const state = () => ({ active: previous !== null, pinned: pinSupported && previous !== null && window.isAlwaysOnTop(), pinSupported });
@@ -46,7 +46,10 @@ function createCompactWindow(window, screen, notify, { pinSupported = true } = {
         if (saved.maximized) window.maximize();
         if (saved.fullscreen) window.setFullScreen(true);
       }
-      if (process.platform === "linux") window.setSkipTaskbar(previous !== null);
+      if (process.platform === 'linux') {
+        window.setSkipTaskbar(previous !== null);
+        await syncTaskbar?.(previous !== null);
+      }
       return publish();
     } finally { busy = false; }
   }

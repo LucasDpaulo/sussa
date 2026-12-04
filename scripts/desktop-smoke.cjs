@@ -58,8 +58,6 @@ app.whenReady().then(async () => {
         document.querySelector('#compact-mode').click();
         for(let i=0;i<100;i++){if((await window.desktopCompact.state()).active && !document.querySelector('#compact-tools').hidden)break;await new Promise(r=>setTimeout(r,25));}
         if(!document.body.classList.contains('compact-mode'))throw Error('Compact mode not active');
-        document.querySelector('#compact-pin').click();
-        for(let i=0;i<100;i++){if((await window.desktopCompact.state()).pinned)break;await new Promise(r=>setTimeout(r,25));}
         return await window.desktopCompact.state();
       })()`);
       if (!result.active || !result.pinned || !window.isAlwaysOnTop()) throw new Error('Compact pin failed');

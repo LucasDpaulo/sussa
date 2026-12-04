@@ -20,7 +20,7 @@ function setup({ maximized = false, fullscreen = false } = {}) {
 test('compact mode can resize and pin without losing the original window bounds', async () => {
   const { window, compact } = setup();
   const original = window.getNormalBounds();
-  assert.deepEqual(await compact.toggle(), { active: true, pinned: false, pinSupported: true });
+  assert.deepEqual(await compact.toggle(), { active: true, pinned: true, pinSupported: true });
   assert.deepEqual(window.getMinimumSize(), [260, 72]);
   assert.equal(window.getNormalBounds().width, 420);
   if (process.platform === "linux") assert.equal(window.skipTaskbar, true);

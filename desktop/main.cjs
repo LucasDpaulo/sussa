@@ -1,5 +1,7 @@
 const { app, BrowserWindow, protocol, net, ipcMain, Menu, shell, Tray, nativeImage, Notification, dialog, screen } = require('electron');
 const path = require('node:path');
+const { promisify } = require('node:util');
+const execFile = promisify(require('node:child_process').execFile);
 const { createHash } = require('node:crypto');
 const { pathToFileURL } = require('node:url');
 const { mkdirSync, rmSync } = require('node:fs');
@@ -12,6 +14,72 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 // A stable directory preserves data when the application is updated.
 app.setPath('userData', path.join(app.getPath('appData'), 'sussa'));
 let audioPanel;
+let compactTray;
+let gnomeTray;
+function clearCompactTray() {
+  gnomeTray?.stdin.end();
+  gnomeTray = null;
+  compactTray?.destroy();
+  compactTray = null;
+}
+async function openCompactFullscreen() {
+  if (!compact?.state().active) return;
+  await compact.toggle();
+  if (compact.state().active) return;
+  window.show();
+  window.setFullScreen(true);
+  window.focus();
+}
+function compactChanged(state) {
+  window.webContents.send('compact:changed', state);
+  if (!state.active || tray) return clearCompactTray();
+  if (compactTray || gnomeTray) return;
+  const icon = nativeImage.createFromPath(path.join(root, 'assets', 'icon.png')).resize({ width: 24, height: 24 });
+
+  function locateCompact() {
+    if (!compact?.state().active) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.moveTop();
+    window.focus();
+  }
+  function nativeTray() {
+    compactTray = new Tray(icon);
+    configureNativeTray();
+  }
+  if (process.platform === 'linux' && process.env.XDG_CURRENT_DESKTOP?.toLowerCase().includes('gnome')) {
+    const source = require('node:fs').readFileSync(path.join(__dirname, 'gnome-compact-tray.py'), 'utf8');
+    const iconPath = app.isPackaged ? process.execPath : path.join(root, 'assets', 'icon.png');
+    const iconName = app.isPackaged ? 'sussa' : iconPath;
+    const child = require('node:child_process').spawn('/usr/bin/python3', ['-u', '-c', source, iconName], { stdio: ['pipe', 'pipe', 'ignore'] });
+    gnomeTray = child;
+    child.stdin.on('error', () => {});
+    require('node:readline').createInterface({ input: child.stdout }).on('line', command => {
+      if (gnomeTray !== child) return;
+      if (command === 'locate') locateCompact();
+      if (command === 'fullscreen') openCompactFullscreen();
+      if (command === 'quit') app.quit();
+    });
+    function fallback() {
+      if (gnomeTray !== child) return;
+      gnomeTray = null;
+      nativeTray();
+    }
+    child.once('error', fallback);
+    child.once('exit', fallback);
+    return;
+  }
+  nativeTray();
+  function configureNativeTray() {
+  compactTray.setToolTip('Sussa · Mostrar miniatura');
+  compactTray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir em tela cheia', click: openCompactFullscreen },
+    { label: 'Sair', click: () => app.quit() }
+  ]));
+  compactTray.on('click', locateCompact);
+  if (process.platform !== 'linux') compactTray.on('double-click', () => compactTray?.popUpContextMenu());
+  }
+}
 let window, compact, store, tray = null, trayInfo = null, trayMenuKey = '', trayIcons = 0, timerRunning = false, quitting = false, closeHintShown = false, trayHintShown = false;
 // Modo na barra: a janela fica escondida (sem desenhar nada) e o timer aparece como ícone.
 function sendTray(command) { window?.webContents.send('tray:command', command); }
@@ -54,6 +122,7 @@ async function showWindowsTrayHelp() {
 }
 function enterTray() {
   if (!window || tray) return;
+  clearCompactTray();
   const image = nativeImage.createFromPath(path.join(root, 'assets', 'icon.png')).resize({ width: 32, height: 32 });
   if (process.platform === 'win32') {
     // Executáveis sem assinatura precisam de um GUID por caminho. Mantém a identidade
@@ -73,11 +142,12 @@ function enterTray() {
     tray.displayBalloon({ title: 'Contador ao lado do relógio', content: 'Se o contador ficou dentro da seta, arraste-o para perto do relógio. O menu do contador também tem uma opção de ajuda.', noSound: true, respectQuietTime: true });
   }
 }
-function leaveTray() {
+function leaveTray({ restoreCompact = true } = {}) {
   if (!tray) return;
   tray.destroy(); tray = null; trayInfo = null;
   window.show(); window.focus();
   sendTray('exited');
+  if (restoreCompact && compact?.state().active) openCompactFullscreen();
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -145,14 +215,29 @@ else {
       refreshTrayMenu();
     });
     window = new BrowserWindow({ frame: false, width: 1280, height: 850, minWidth: 390, minHeight: 600, title: 'Sussa', icon: path.join(root, 'assets', 'icon.png'), backgroundColor: '#191c22', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
-    compact = createCompactWindow(window, screen, state => window.webContents.send('compact:changed', state), { pinSupported: process.platform !== 'linux' || process.argv.includes('--ozone-platform=x11') || (!process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE !== 'wayland') });
+    const supportsPin = process.platform !== 'linux' || process.argv.includes('--ozone-platform=x11') || (!process.env.WAYLAND_DISPLAY && process.env.XDG_SESSION_TYPE !== 'wayland');
+    const taskbarHelper = app.isPackaged
+      ? path.join(process.resourcesPath, 'x11-taskbar')
+      : path.join(root, 'artifacts', 'x11-taskbar');
+    compact = createCompactWindow(window, screen, compactChanged, {
+      pinSupported: supportsPin,
+      syncTaskbar: process.platform === 'linux' && process.env.DISPLAY && supportsPin
+        ? async hidden => {
+          const handle = window.getNativeWindowHandle().readUInt32LE();
+          try {
+            await execFile(
+              taskbarHelper, [String(handle), hidden ? 'hide' : 'show'], { timeout: 2000 }
+            );
+          } catch (error) { console.warn('Não foi possível atualizar a dock via X11:', error.message); }
+        } : undefined
+    });
     ipcMain.handle('window:control', guarded(action => {
       if (action === 'close') window.close();
       else if (action === 'minimize') window.minimize();
       else if (action === 'maximize') { if (window.isMaximized()) window.unmaximize(); else window.maximize(); }
     }));
     ipcMain.handle('compact:state', guarded(() => compact.state()));
-    ipcMain.handle('compact:toggle', guarded(() => { if (tray) leaveTray(); return compact.toggle(); }));
+    ipcMain.handle('compact:toggle', guarded(() => { if (tray) leaveTray({ restoreCompact: false }); return compact.toggle(); }));
     ipcMain.handle('compact:pin', guarded(value => compact.pin(value)));
     // X com o timer rodando: vai para a barra. Parado: fecha. "Sair" (barra, menu ou Ctrl+Q) sempre fecha.
     window.on('close', event => {
