@@ -25,10 +25,7 @@ app.whenReady().then(async () => {
           for (let i=0;i<100;i++) { if(test()) return; await new Promise(r=>setTimeout(r,100)); }
           throw new Error(message + JSON.stringify({music: {src: document.querySelector('#ambience-audio').src, error: document.querySelector('#ambience-audio').error?.message, paused: document.querySelector('#ambience-audio').paused}, status: document.querySelector('#ambience-status').textContent, toast: document.querySelector('#toast').textContent}));
         };
-        if (!document.querySelector('#open-youtube') || document.querySelector('#catalog-scene, #apply-ambience, #scene-file, #scene-url')) throw new Error('Ambientes panel not reorganized');
-        document.querySelector('#neutral-scene').click();
-        if (document.querySelector('#neutral-scene').getAttribute('aria-pressed') !== 'true' || !document.querySelector('#scene-image').classList.contains('neutral')) throw new Error('Neutral background not applied');
-        document.querySelector('#forest-scene').click();
+        if (!document.querySelector('#open-youtube') || document.querySelector('#forest-scene, #neutral-scene, #catalog-scene, #apply-ambience, #scene-file, #scene-url')) throw new Error('Ambientes panel not reorganized');
         document.querySelector('[data-panel=sound]').click();
         const music = document.querySelector('#ambience-audio');
         const track=document.querySelector('#ambience-track');track.value='jazz';track.dispatchEvent(new Event('change'));

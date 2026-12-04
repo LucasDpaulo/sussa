@@ -13,6 +13,7 @@ export function initLiquidGlass() {
   // Os botões usam o vidro do CSS. A lente acompanha apenas os indicadores móveis.
   const targets = '.liquid-mode-indicator,.liquid-switch-thumb';
   let instance, root, pairs = [], timer, frame, building = false, queued = false;
+  const glassSelected = () => document.body.matches('[data-surface-style^=glass]');
   const reduced = matchMedia('(prefers-reduced-transparency: reduce)');
 
   function alignSelection(tabs) {
@@ -40,7 +41,7 @@ export function initLiquidGlass() {
     });
     let drag, suppressClick = false;
     tabs.addEventListener('pointerdown', event => {
-      if (document.body.dataset.surfaceStyle !== 'glass' || event.button !== 0) return;
+      if (!glassSelected() || event.button !== 0) return;
       const button = event.target.closest('button.active,button[aria-pressed=true]');
       if (!button) return;
       const buttons = [...tabs.querySelectorAll('button')].filter(item => !item.hidden && item.offsetWidth);
@@ -147,7 +148,9 @@ export function initLiquidGlass() {
     building = true;
     clear();
     try {
-      if (document.body.dataset.surfaceStyle !== 'glass' || reduced.matches) return;
+      if (!glassSelected() || reduced.matches) return;
+      // Glass 2.0 already refracts the panel. Keep its sliding indicator on that same surface.
+      if (document.body.dataset.surfaceStyle === 'glass2') return;
       // O iframe externo do YouTube não disponibiliza seus pixels ao WebGL.
       // O fallback CSS não é apresentado como refração.
       if (document.querySelector('#scene-youtube:not([hidden])')) {
@@ -169,7 +172,7 @@ export function initLiquidGlass() {
       const background = document.createElement(scene.classList.contains('neutral') ? 'div' : 'img');
       Object.assign(background.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover', background: getComputedStyle(scene).background });
       if (background instanceof HTMLImageElement) {
-        background.src = new URL('../assets/forest-trail.webp', import.meta.url).href;
+        background.src = scene.dataset.localUrl || new URL('../assets/forest-trail.webp', import.meta.url).href;
         await background.decode();
       }
       root.append(background);
@@ -227,7 +230,6 @@ export function initLiquidGlass() {
       else sync();
     }, 0);
   });
-  document.querySelectorAll('.scene-card').forEach(button => button.addEventListener('click', refresh));
   reduced.addEventListener('change', refresh);
   refresh();
 }

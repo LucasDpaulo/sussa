@@ -15,7 +15,7 @@
   line-height:1.45;
   letter-spacing:-.12px;
 }
-.workspace[data-surface-style=glass] #workspace-ui>.floating-panel{
+.workspace[data-surface-style^=glass] #workspace-ui>.floating-panel{
   --muted:var(--detail-muted);
   text-shadow:0 1px 1px #10152266;
 }
@@ -199,43 +199,43 @@
 /* Categorias e períodos usam a mesma lente móvel do Pomodoro. */
 .workspace .yt-tabs.liquid-tabs{position:relative;isolation:isolate;flex-wrap:nowrap;overflow-x:auto;max-width:100%;gap:4px;padding:3px;border:1px solid transparent;border-radius:999px}
 .workspace .yt-tabs.liquid-tabs button{flex:none;white-space:nowrap;border-radius:999px}
-.workspace[data-surface-style=glass] #youtube-catalog .yt-tabs.liquid-tabs{background:transparent!important;box-shadow:none;touch-action:pan-y;user-select:none}
-.workspace[data-surface-style=glass] .yt-tabs.liquid-tabs button{background:transparent!important;border-color:transparent;box-shadow:none;color:#e3e8f2}
-.workspace[data-surface-style=glass] .yt-tabs.liquid-tabs button[aria-pressed=true]{color:#fff;cursor:grab}
-.workspace[data-surface-style=glass] .yt-tabs.liquid-held{--liquid-stretch:1.08;--liquid-height:.92;cursor:grabbing}
-.workspace[data-surface-style=glass] .yt-tabs.liquid-held button{cursor:grabbing}
-.workspace[data-surface-style=glass] .yt-tabs.liquid-held .liquid-mode-indicator{border-color:#ffffffaa;filter:brightness(1.14)}
-.workspace[data-surface-style=glass] .yt-tabs.liquid-dragging .liquid-mode-indicator{transition:transform 45ms linear,width 120ms ease}
+.workspace[data-surface-style^=glass] #youtube-catalog .yt-tabs.liquid-tabs{background:transparent!important;box-shadow:none;touch-action:pan-y;user-select:none}
+.workspace[data-surface-style^=glass] .yt-tabs.liquid-tabs button{background:transparent!important;border-color:transparent;box-shadow:none;color:#e3e8f2}
+.workspace[data-surface-style^=glass] .yt-tabs.liquid-tabs button[aria-pressed=true]{color:#fff;cursor:grab}
+.workspace[data-surface-style^=glass] .yt-tabs.liquid-held{--liquid-stretch:1.08;--liquid-height:.92;cursor:grabbing}
+.workspace[data-surface-style^=glass] .yt-tabs.liquid-held button{cursor:grabbing}
+.workspace[data-surface-style^=glass] .yt-tabs.liquid-held .liquid-mode-indicator{border-color:#ffffffaa;filter:brightness(1.14)}
+.workspace[data-surface-style^=glass] .yt-tabs.liquid-dragging .liquid-mode-indicator{transition:transform 45ms linear,width 120ms ease}
 
 /* A configuração do timer precisa de contraste próprio sobre o vídeo. */
-.workspace[data-surface-style=glass] #timer-config #settings-form{
+.workspace[data-surface-style^=glass] #timer-config #settings-form{
   --text:#fff;
   --muted:#f0f4fc;
   color:var(--text);
   text-shadow:0 1px 2px #14203b99;
 }
-.workspace[data-surface-style=glass] #timer-config #settings-form :is(label,legend,legend span,small,output){
+.workspace[data-surface-style^=glass] #timer-config #settings-form :is(label,legend,legend span,small,output){
   color:var(--text);
   font-weight:500;
 }
-.workspace[data-surface-style=glass] #timer-config #settings-form :is(input[type=number],.room-menu-trigger,button){
+.workspace[data-surface-style^=glass] #timer-config #settings-form :is(input[type=number],.room-menu-trigger,button){
   color:#fff;
   border-color:#ffffff60;
   font-weight:600;
 }
 
 /* Texto secundário permanece legível também nos diálogos translúcidos. */
-.workspace[data-surface-style=glass] :is(dialog,.info-popover,.room-menu){
+.workspace[data-surface-style^=glass] :is(dialog,.info-popover,.room-menu){
   --text:#f8faff;
   --muted:#eef2fa;
   --detail-muted:#eef2fa;
   color:var(--text);
   text-shadow:0 1px 2px #10152280;
 }
-.workspace[data-surface-style=glass] :is(dialog,.info-popover,.room-menu) :is(p,small,label,summary,.hint){
+.workspace[data-surface-style^=glass] :is(dialog,.info-popover,.room-menu) :is(p,small,label,summary,.hint){
   color:var(--muted);
 }
-.workspace[data-surface-style=glass] :is(dialog,.info-popover,.room-menu) :is(input,textarea)::placeholder{
+.workspace[data-surface-style^=glass] :is(dialog,.info-popover,.room-menu) :is(input,textarea)::placeholder{
   color:#e1e7f3;
   opacity:1;
 }
@@ -252,29 +252,29 @@
 .workspace #settings .room-menu-trigger>span{white-space:normal;overflow:visible;text-overflow:clip}
 
 /* Painéis de conteúdo têm mais proteção visual que barras e controles. */
-.workspace[data-surface-style=glass] #workspace-ui>.floating-panel,
-.workspace[data-surface-style=glass] :is(dialog,#settings,.info-popover,.room-menu),
-.workspace[data-surface-style=glass] #timer-config #settings-form{
+.workspace[data-surface-style^=glass] #workspace-ui>.floating-panel,
+.workspace[data-surface-style^=glass] :is(dialog,#settings,.info-popover,.room-menu),
+.workspace[data-surface-style^=glass] #timer-config #settings-form{
   background-color:#e8efff18!important;
   background-image:linear-gradient(145deg,#ffffff0e,#ffffff03)!important;
   backdrop-filter:blur(40px) saturate(105%)!important;
   -webkit-backdrop-filter:blur(40px) saturate(105%)!important;
 }
-.workspace[data-surface-style=glass] #timer-config #settings-form{
+.workspace[data-surface-style^=glass] #timer-config #settings-form{
   background-color:#34415e40!important;
   background-image:linear-gradient(145deg,#ffffff08,#ffffff02)!important;
 }
 @media(min-height:161px){
-  .workspace.compact-mode[data-surface-style=glass] #workspace-ui>#viewport-1-winner-hero{
+  .workspace.compact-mode[data-surface-style^=glass] #workspace-ui>#viewport-1-winner-hero{
     background:transparent!important;
     backdrop-filter:none!important;
     -webkit-backdrop-filter:none!important;
   }
 }
 @media(prefers-reduced-transparency:reduce){
-  .workspace[data-surface-style=glass] #workspace-ui>.floating-panel,
-  .workspace[data-surface-style=glass] :is(dialog,#settings,.info-popover,.room-menu),
-  .workspace[data-surface-style=glass] #timer-config #settings-form{
+  .workspace[data-surface-style^=glass] #workspace-ui>.floating-panel,
+  .workspace[data-surface-style^=glass] :is(dialog,#settings,.info-popover,.room-menu),
+  .workspace[data-surface-style^=glass] #timer-config #settings-form{
     background:#292f39!important;
     backdrop-filter:none!important;
     -webkit-backdrop-filter:none!important;
@@ -306,3 +306,70 @@
 .workspace .yt-category-row{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%}
 .workspace #youtube-catalog #yt-refresh:not([hidden]){display:grid;place-items:center}
 .workspace #youtube-catalog #yt-refresh{flex:none;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font-size:18px}
+
+.workspace #settings>label:has(#surface-style){grid-template-columns:minmax(0,1fr) max-content}
+.workspace #settings #surface-style-menu{min-width:8em;width:max-content}
+.workspace #settings #surface-style-menu>span{white-space:nowrap;overflow-wrap:normal}
+
+/* Comprime a luminosidade da cena antes da película: suaviza luzes e levanta sombras. */
+.workspace[data-surface-style=glass2]{
+  --smoked-fill:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+  --smoked-filter:blur(5px) saturate(1) contrast(.85) brightness(.91);
+}
+.workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,#compact-tools){
+  background:var(--smoked-fill)!important;
+  backdrop-filter:var(--smoked-filter) var(--panel-refraction, brightness(1))!important;
+  -webkit-backdrop-filter:var(--smoked-filter) var(--panel-refraction, brightness(1))!important;
+  border-color:#eef4ff4d!important;
+  box-shadow:inset 0 1px 0 #eff6ff1a!important;
+  color:#f3f6fc;
+}
+.workspace[data-surface-style=glass2] #timer-config #settings-form{
+  background:linear-gradient(155deg,#ffffff0d,#22283212)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  border-color:#ffffff38;
+  box-shadow:inset 0 1px 0 #ffffff12;
+  color:#fff;
+}
+.workspace[data-surface-style=glass2] .floating-panel>.window-handle{
+  background:transparent;
+  border-bottom-color:transparent;
+}
+.workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#timer-config #settings-form,.room-menu,dialog,.top-group){
+  text-shadow:none;
+}
+.workspace.compact-mode[data-surface-style=glass2] #workspace-ui>#viewport-1-winner-hero{
+  background:transparent!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  box-shadow:none!important;
+}
+.workspace.compact-mode[data-surface-style=glass2] #clock{
+  background:#19212de8;border-radius:8px;padding:2px 6px;
+}
+@media(prefers-reduced-transparency:reduce){
+  .workspace[data-surface-style=glass2]{--smoked-fill:#232c39;--smoked-filter:none}
+  .workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,#compact-tools){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+
+.workspace[data-surface-style=glass2] :is(.mode-tabs button,.window-handle,#timer-config>summary){
+  color:#fff;
+  font-weight:600;
+  text-shadow:none;
+}
+.workspace[data-surface-style=glass2] .window-handle :is(.drag-dots,.close-button,.info-button){
+  color:#fff;
+  opacity:1;
+}
+.workspace[data-surface-style=glass2] .cycle-dots i{
+  background:#27303d80;
+  box-shadow:inset 0 0 0 1px #ffffffb0;
+}
+.workspace[data-surface-style=glass2] .cycle-dots i.done{
+  background:#fff;
+  box-shadow:0 0 0 1px #27303d99;
+}
+
+.workspace[data-surface-style=glass2] #youtube-catalog{border-radius:28px}
+.workspace #choose-background{width:100%;margin:6px 0}

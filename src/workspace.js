@@ -1,3 +1,5 @@
+import { initLocalBackground } from './local-background.js';
+import { initPanelGlass } from './panel-glass.js';
 import { initLiquidGlass } from './liquid-glass.js';
 import { embedUrl } from './core.js';
 import { initYouTubeCatalog } from './youtube.js';
@@ -13,7 +15,7 @@ const labels = { hero:'Pomodoro', tasks:'Tarefas', notes:'Notas', sound:'Sons', 
 export function initWorkspace({state, save, toast}) {
   document.body.classList.add('workspace');
   const preferences = state.workspace = { surfaceStyle:'solid', autoHide:true, hideAfter:5, scene:'forest', videoUrl:'', backgroundVolume:0, positions:{}, sizes:{}, open:['hero'], ...state.workspace };
-  preferences.surfaceStyle = preferences.surfaceStyle === 'glass' ? 'glass' : 'solid';
+  preferences.surfaceStyle = ['solid','glass','glass2'].includes(preferences.surfaceStyle) ? preferences.surfaceStyle : 'solid';
   document.body.dataset.surfaceStyle = preferences.surfaceStyle;
   preferences.sizes = preferences.sizes?.player ? { player: preferences.sizes.player } : {};
   preferences.hideAfter = Math.min(120, Math.max(2, Number(preferences.hideAfter) || 5));
@@ -53,10 +55,10 @@ export function initWorkspace({state, save, toast}) {
   nav.innerHTML=Object.keys(labels).map(name=>`<button data-panel="${name}" aria-controls="viewport-1-winner-${name}" aria-expanded="false"><span>${icon(name)}</span>${labels[name]}</button>`).join('');
 
   const spaces=document.createElement('div');spaces.id='viewport-1-winner-spaces';
-  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha um vídeo do YouTube para o fundo ou uma imagem que funciona sem internet. O vídeo é controlado pela barra no rodapé da tela.</p><div id="youtube-slot"></div><p id="scene-now" hidden></p><p class="scene-section">Sem internet</p><div class="scene-options"><button id="forest-scene" class="scene-card" aria-pressed="false"><img src="/assets/forest-trail.webp" alt=""><span>Trilha na floresta</span></button><button id="neutral-scene" class="scene-card" aria-pressed="false"><i class="neutral-preview"></i><span>Fundo neutro</span></button></div><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
+  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha um vídeo ou uma imagem para o fundo. O vídeo é controlado pela barra no rodapé da tela.</p><div id="youtube-slot"></div><button id="choose-background" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><input id="background-file" type="file" accept="image/*" hidden><p id="scene-now" hidden></p><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
   root.append(spaces);
   const settings=$('#settings');
-  settings.innerHTML=`<header><h2>Aparência e foco</h2><button data-close aria-label="Fechar">×</button></header><p>Escolha o acabamento dos painéis e controles.</p><label>Visual<select id="surface-style"><option value="solid">Sólido</option><option value="glass">Glass</option></select></label><label>Ocultar barras<input id="auto-hide" type="checkbox" ${preferences.autoHide?'checked':''}></label><label>Tempo de espera (s)<input id="hide-after" type="number" min="2" max="120" value="${preferences.hideAfter}"></label><p class="hint">As barras superior e lateral somem após a espera. Os painéis abertos continuam visíveis. Mova o mouse, toque na tela ou pressione uma tecla para mostrar as barras novamente.</p><button id="reset-layout">Restaurar posições</button><hr><button id="notify">Ativar notificações</button>`;
+  settings.innerHTML=`<header><h2>Aparência e foco</h2><button data-close aria-label="Fechar">×</button></header><p>Escolha o acabamento dos painéis e controles.</p><label>Visual<select id="surface-style"><option value="solid">Sólido</option><option value="glass">Glass</option><option value="glass2">Glass 2.0</option></select></label><label>Ocultar barras<input id="auto-hide" type="checkbox" ${preferences.autoHide?'checked':''}></label><label>Tempo de espera (s)<input id="hide-after" type="number" min="2" max="120" value="${preferences.hideAfter}"></label><p class="hint">As barras superior e lateral somem após a espera. Os painéis abertos continuam visíveis. Mova o mouse, toque na tela ou pressione uma tecla para mostrar as barras novamente.</p><button id="reset-layout">Restaurar posições</button><hr><button id="notify">Ativar notificações</button>`;
   settings.querySelector('[data-close]').onclick=()=>settings.close();
   $('#notify').onclick=async()=>{if(!('Notification'in window))return toast('Este navegador não oferece notificações.');toast(await Notification.requestPermission()==='granted'?'Avisos ativados.':'Avisos não autorizados.');};
   if(window.desktopApp){const data=document.createElement('button');data.id='open-data';data.type='button';data.textContent='Abrir pasta dos dados';data.onclick=()=>window.desktopApp.openDataFolder();$('#notify').after(data);}
@@ -77,7 +79,7 @@ export function initWorkspace({state, save, toast}) {
   $('#appearance').onclick=()=>{wake();settings.showModal();};
   $('#surface-style').value=preferences.surfaceStyle;
   $('#surface-style').onchange=e=>{
-    preferences.surfaceStyle=e.target.value==='glass'?'glass':'solid';
+    preferences.surfaceStyle=e.target.value;
     document.body.dataset.surfaceStyle=preferences.surfaceStyle;
     save();
   };
@@ -191,18 +193,19 @@ export function initWorkspace({state, save, toast}) {
   // Fundos: vídeo do YouTube (catálogo), trilha na floresta ou fundo neutro. Os dois últimos funcionam sem internet.
   const image=$('#scene-image'),youtube=$('#scene-youtube');
   delete preferences.stillScene;
-  if(!['forest','neutral','youtube'].includes(preferences.scene)||(preferences.scene==='youtube'&&!embedUrl(preferences.videoUrl)))preferences.scene='forest';
+  if(!['forest','neutral','youtube','local'].includes(preferences.scene)||(preferences.scene==='youtube'&&!embedUrl(preferences.videoUrl)))preferences.scene='forest';
   // O player do YouTube aceita comandos por postMessage quando carregado com enablejsapi=1.
   function youtubeCommand(func,args=[]){youtube.querySelector('iframe')?.contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube-nocookie.com');}
   function youtubeVolume(){if(preferences.backgroundVolume>0){youtubeCommand('unMute');youtubeCommand('setVolume',[preferences.backgroundVolume]);}else youtubeCommand('mute');}
   function controls(){
-    $('#forest-scene').setAttribute('aria-pressed',preferences.scene==='forest');
-    $('#neutral-scene').setAttribute('aria-pressed',preferences.scene==='neutral');
     const now=$('#scene-now'),playing=preferences.scene==='youtube'&&preferences.videoTitle;
     now.hidden=!playing;if(playing)now.innerHTML=`<span>Tocando agora</span><b></b><small></small>`,now.querySelector('b').textContent=preferences.videoTitle,now.querySelector('small').textContent=preferences.videoChannel||'';
     sceneBar?.update();
   }
+  let localUrl;
   function applyScene(){
+    image.style.backgroundImage = preferences.scene === 'local' && localUrl ? 'url("' + localUrl + '")' : '';
+    image.dataset.localUrl = preferences.scene === 'local' ? localUrl || '' : '';
     youtube.hidden=true;youtube.replaceChildren();image.hidden=false;image.classList.toggle('neutral',preferences.scene==='neutral');$('#scene-status').textContent='';
     if(preferences.scene==='youtube'){
       const url=embedUrl(preferences.videoUrl),id=url.split('/').at(-1),iframe=document.createElement('iframe');
@@ -213,9 +216,6 @@ export function initWorkspace({state, save, toast}) {
     }
     controls();
   }
-  function useScene(scene){preferences.scene=scene;save();applyScene();}
-  $('#forest-scene').onclick=()=>useScene('forest');
-  $('#neutral-scene').onclick=()=>useScene('neutral');
   function togglePlay(){youtubePaused=!youtubePaused;youtubeCommand(youtubePaused?'pauseVideo':'playVideo');controls();}
   function setBackgroundVolume(value){preferences.backgroundVolume=Math.max(0,Math.min(100,value));youtubeVolume();sceneBar?.update();save();}
   document.addEventListener('sussa:video-volume', event => {
@@ -238,6 +238,7 @@ export function initWorkspace({state, save, toast}) {
   document.querySelectorAll('dialog [data-close]').forEach(button=>{button.classList.add('close-button');button.innerHTML=icon('close');});
   initDialogs();
   initLiquidGlass();
+  initPanelGlass();
   initContextHelp();
   initRoomMenu();
   document.addEventListener('keydown',e=>{
@@ -247,5 +248,17 @@ export function initWorkspace({state, save, toast}) {
     if(top){e.preventDefault();setOpen(top[0],false);}
   });
   initCompact({toast,state});
+  initLocalBackground(spaces, {
+    restore: preferences.scene === 'local',
+    apply(url, selected) {
+      localUrl = url;
+      if (!selected && preferences.scene !== 'local') return;
+      preferences.scene = 'local';
+      save();
+      applyScene();
+      document.dispatchEvent(new Event('workspace:notice'));
+    },
+    report: toast
+  });
   applyScene();wake();
 }
