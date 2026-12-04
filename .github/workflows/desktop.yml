@@ -59,6 +59,12 @@ jobs:
         run: npm version "$RELEASE_VERSION" --no-git-tag-version
       - run: npm ci
       - run: npm test
+      - name: Compilar integração com a dock do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev
+          npm run prepack:linux
       - name: Desktop smoke (Linux CI)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:desktop -- --no-sandbox
