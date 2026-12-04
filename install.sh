@@ -22,32 +22,28 @@ case "$(uname -m)" in
 esac
 
 if command -v curl >/dev/null 2>&1; then
-  fetch() { curl -fsSL "$1"; }
+  latest_url() { curl -fsSLI -o /dev/null -w "%{url_effective}" "$1"; }
   download() { curl -fL --progress-bar -o "$2" "$1"; }
 elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -qO- "$1"; }
+  latest_url() {
+    local headers
+    headers="$(LC_ALL=C wget --spider --server-response "$1" 2>&1)" || return 1
+    printf '%s\n' "$headers" | awk 'tolower($1) == "location:" { url=$2 } END { print url }'
+  }
   download() { wget -q --show-progress -O "$2" "$1"; }
 else
   fail "instale curl ou wget e rode de novo."
 fi
 
+releases="https://github.com/$REPO/releases"
 if [ "$VERSION" = "latest" ]; then
-  api="https://api.github.com/repos/$REPO/releases/latest"
-else
-  api="https://api.github.com/repos/$REPO/releases/tags/$VERSION"
+  info "Consultando a última release do Sussa..."
+  location="$(latest_url "$releases/latest")" || fail "não foi possível consultar a última release."
+  VERSION="${location##*/}"
 fi
-
-info "Procurando a versão ($VERSION) em github.com/$REPO..."
-release_json="$(fetch "$api")" || fail "não foi possível consultar as releases. Verifique a conexão ou se a versão existe."
-
-# Pega a URL de download do primeiro asset cujo nome termina com a extensão pedida.
-asset_url() {
-  printf '%s' "$release_json" \
-    | grep -o '"browser_download_url": *"[^"]*"' \
-    | sed 's/.*"\(https[^"]*\)"$/\1/' \
-    | grep -E "$1\$" \
-    | head -n 1
-}
+[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "versão inválida: $VERSION"
+number="${VERSION#v}"
+base="$releases/download/$VERSION"
 
 if [ "$FORMAT" = "auto" ]; then
   if command -v apt-get >/dev/null 2>&1; then FORMAT="deb"; else FORMAT="appimage"; fi
@@ -60,8 +56,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 case "$FORMAT" in
   deb)
-    url="$(asset_url '_amd64\.deb')"
-    [ -n "$url" ] || fail "a release não tem pacote .deb."
+    url="$base/sussa_${number}_amd64.deb"
     file="$tmp/$(basename "$url")"
     info "Baixando $(basename "$url")..."
     download "$url" "$file"
@@ -70,8 +65,7 @@ case "$FORMAT" in
     $SUDO apt-get install -y "$file"
     ;;
   appimage)
-    url="$(asset_url '\.AppImage')"
-    [ -n "$url" ] || fail "a release não tem AppImage."
+    url="$base/sussa-${number}-x86_64.AppImage"
     dest_dir="$HOME/.local/bin"
     mkdir -p "$dest_dir"
     info "Baixando $(basename "$url") para $dest_dir/sussa..."
