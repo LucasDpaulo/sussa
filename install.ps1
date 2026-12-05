@@ -17,25 +17,32 @@ if (-not [Environment]::Is64BitOperatingSystem) {
     throw 'Só há instalador para Windows x64 por enquanto.'
 }
 
-$api = if ($version -eq 'latest') {
-    "https://api.github.com/repos/$repo/releases/latest"
-} else {
-    "https://api.github.com/repos/$repo/releases/tags/$version"
+# Não usa a API do GitHub (limite de 60 consultas/hora por IP): segue o redirecionamento
+# público de /releases/latest para descobrir a tag e monta a URL do instalador.
+$releases = "https://github.com/$repo/releases"
+if ($version -eq 'latest') {
+    Write-Host '==> Consultando a última release do Sussa...' -ForegroundColor Green
+    try {
+        $request = [Net.HttpWebRequest]::Create("$releases/latest")
+        $request.Method = 'HEAD'
+        $request.UserAgent = 'sussa-installer'
+        $response = $request.GetResponse()
+        $version = $response.ResponseUri.Segments[-1]
+        $response.Close()
+    } catch {
+        throw "Não foi possível consultar a última release. Verifique a conexão. ($_)"
+    }
 }
+if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw "Versão inválida: $version" }
 
-Write-Host "==> Procurando a versão ($version) em github.com/$repo..." -ForegroundColor Green
+$name = "sussa-setup-$($version.Substring(1)).exe"
+$file = Join-Path $env:TEMP $name
+Write-Host "==> Baixando $name..." -ForegroundColor Green
 try {
-    $release = Invoke-RestMethod -Uri $api -Headers @{ 'User-Agent' = 'sussa-installer' }
+    Invoke-WebRequest -Uri "$releases/download/$version/$name" -OutFile $file -UseBasicParsing
 } catch {
-    throw "Não foi possível consultar as releases. Verifique a conexão ou se a versão existe. ($_)"
+    throw "Não foi possível baixar $name. Verifique a conexão ou se a versão $version existe. ($_)"
 }
-
-$asset = $release.assets | Where-Object { $_.name -like '*setup*.exe' } | Select-Object -First 1
-if (-not $asset) { throw 'A release não tem instalador .exe.' }
-
-$file = Join-Path $env:TEMP $asset.name
-Write-Host "==> Baixando $($asset.name)..." -ForegroundColor Green
-Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $file -UseBasicParsing
 
 Write-Host '==> Abrindo o instalador...' -ForegroundColor Green
 $installerArgs = @()
