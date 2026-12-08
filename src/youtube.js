@@ -103,6 +103,11 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     };
     const wrapper = document.createElement('div');
     wrapper.className = 'yt-option';
+    wrapper.append(button, favoriteButton(video, category.music));
+    return wrapper;
+  }
+
+  function favoriteButton(video, music) {
     const star = document.createElement('button');
     star.type = 'button';
     star.className = 'yt-star';
@@ -116,9 +121,10 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     star.onclick = () => {
       const index = prefs.favorites.findIndex(item => item.id === video.id);
       if (index >= 0) prefs.favorites.splice(index, 1);
-      else prefs.favorites.unshift({ ...video, music: Boolean(category.music) });
+      else prefs.favorites.unshift({ ...video, music: Boolean(music) });
       save();
-      if (prefs.category === 'favorites') render();
+      if (!star.closest('#now-favorite')) updateNowPlaying();
+      if (dialog.open && prefs.category === 'favorites') render();
       else {
         updateStar();
         if (index < 0 && !reducedMotion.matches) {
@@ -131,8 +137,17 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
       }
     };
     updateStar();
-    wrapper.append(button, star);
-    return wrapper;
+    return star;
+  }
+
+  function updateNowPlaying() {
+    const slot = document.querySelector('#now-favorite');
+    if (!slot) return;
+    const id = embedUrl(preferences.videoUrl || '')?.split('/').pop();
+    slot.replaceChildren();
+    if (preferences.scene === 'youtube' && id) {
+      slot.append(favoriteButton({ id, title: preferences.videoTitle, channel: preferences.videoChannel }, preferences.videoMusic));
+    }
   }
 
   const more = $('#yt-more');
@@ -247,4 +262,5 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     if (period) prefs.period = period;
     if (category || period) { save(); render(); }
   });
+  return updateNowPlaying;
 }

@@ -1,6 +1,6 @@
 import { initAmbience } from './ambience.js';
-import { initialState, advance, dayKey, bounds, total, buckets, focusStreak, embedUrl, cycleCount, CYCLE } from './core.js';
-import { Mixer } from './audio.js';
+import { initialState, advancePomodoro, breakDelay, dayKey, bounds, total, buckets, focusStreak, embedUrl, cycleCount, CYCLE } from './core.js';
+import { Mixer, countdownSeconds, alarmLabels, defaultAlarm } from './audio.js';
 import { initNotes } from './notes.js';
 import { initWorkspace } from './workspace.js';
 import { initTray } from './tray.js';
@@ -10,7 +10,8 @@ const key = 'meu-espaco-v1';
 const storage = window.desktopStorage ?? localStorage;
 let state = initialState(), period = 'last7', filter = '', muted = false, owned = false;
 try { const saved = JSON.parse(storage.getItem(key)); if (saved?.version === 1 && Array.isArray(saved.sessions) && Array.isArray(saved.tasks) && saved.durations && Number.isFinite(saved.remaining)) state = { ...state, ...saved }; } catch { /* keep a usable fresh state */ }
-state.alarm = { sound: 'bell', volume: 70, ...state.alarm };
+state.alarm = { sound: defaultAlarm, volume: 70, countdown: true, ...state.alarm };
+if (state.alarm.sound !== 'none' && !Object.hasOwn(alarmLabels, state.alarm.sound)) state.alarm.sound = defaultAlarm;
 const mixer = new Mixer();
 let updateTray = () => {}, lastTickSave = 0;
 function save() { if (!owned) return false; try { storage.setItem(key, JSON.stringify(state)); return true; } catch { toast('Não foi possível salvar. Exporte seus dados antes de fechar.'); return false; } }
@@ -32,7 +33,7 @@ section('nav').innerHTML = `<a class="brand" href="#" aria-label="Sussa">✳</a>
 section('tasks').innerHTML = `<header><div><h2>${icon('tasks')}Tarefas do dia</h2><small id="task-count"></small></div><input type="date" id="task-date" aria-label="Data das tarefas"></header><form id="task-form"><input id="task-title" required maxlength="200" placeholder="O que merece sua atenção?" aria-label="Nova tarefa"><button class="primary" aria-label="Adicionar tarefa">+</button></form><div id="task-list"></div><footer><span class="dot"></span><span>Tarefas e sessões salvas neste dispositivo.</span></footer>`;
 section('sound').innerHTML = `<header><h2>Sons</h2><button id="mute" aria-label="Silenciar sons">Silenciar</button></header><div id="mixer"></div><p class="hint">Chuva gravada em estéreo binaural. Oceano e lareira sintetizados. Delta e Theta: use fones.</p><details><summary>Adicionar áudio ambiente</summary><label class="file-label">Café, teclado ou outro som<input id="sound-file" type="file" accept="audio/*"></label><audio id="custom-audio" controls loop></audio><small>O arquivo fica nesta sessão e não é enviado.</small></details>`;
 section('player').innerHTML = `<div id="media-container"><div class="media-empty"><span>${icon('player')}</span><p>Uma trilha para entrar no ritmo.</p><small>YouTube · Spotify · Apple Music</small></div></div><form id="media-form"><input id="media-url" type="url" required placeholder="Cole o link da música, vídeo ou playlist" aria-label="Link da mídia"><button>Salvar</button><button id="remove-media" type="button" aria-label="Remover mídia" title="Remover mídia">×</button></form><p class="hint">O volume e a reprodução são controlados no próprio player.</p>`;
-section('stats').innerHTML = `<p class="stats-help">Tempo de foco real; pausas não entram na conta. A sequência atual soma dias consecutivos com foco em Estudos ou Trabalho, incluindo hoje ou terminando ontem. O tempo da sequência soma somente esses dias e não muda com os filtros do gráfico.</p><div class="streak-summary"><div><small>Dias seguidos</small><strong><span aria-hidden="true">${icon('fire')}</span> <span id="streak-days">0</span></strong></div><div><small>Foco na sequência</small><strong id="streak-time">0</strong></div></div><div class="stats-controls"><select id="stats-period" aria-label="Período das estatísticas"><option value="day">Hoje</option><option value="last7" selected>Últimos 7 dias</option><option value="last14">Últimos 14 dias</option><option value="month">Este mês</option><option value="year">Este ano</option></select><select id="stats-room" aria-label="Filtrar estatísticas por sala"><option value="" disabled hidden selected>Sala</option><option value="all">Todas as salas</option><option value="study">Estudos</option><option value="work">Trabalho</option></select></div><div class="stats-summary"><div><small>Total no período</small><strong id="total-focus"></strong></div><div class="study"><small>● Estudos</small><strong id="study-focus"></strong></div><div class="work"><small>● Trabalho</small><strong id="work-focus"></strong></div></div><div class="chart-card"><div class="chart-heading"><span>Tempo de foco</span><span id="chart-unit">Horas e minutos</span></div><div class="chart-layout"><div id="chart-scale" aria-hidden="true"></div><div id="chart" role="img" aria-label="Tempo de foco por intervalo"></div></div><p id="empty-stats" class="hint">Nenhum foco registrado neste período.</p></div><div class="stats-footer"><span>Horário local · semana começa na segunda</span><button id="export">↓ Exportar histórico</button></div>`;
+section('stats').innerHTML = `<p class="stats-help">Tempo de foco real; pausas não entram na conta. A sequência atual soma dias consecutivos com foco em Estudos ou Trabalho, incluindo hoje ou terminando ontem. O tempo da sequência soma somente esses dias e não muda com os filtros do gráfico.</p><div class="streak-summary"><div><small>Dias seguidos</small><strong><span aria-hidden="true">${icon('fire')}</span> <span id="streak-days">0</span></strong></div><div><small>Foco na sequência</small><strong id="streak-time">0</strong></div></div><div class="stats-controls"><select id="stats-period" aria-label="Período das estatísticas"><option value="day">Hoje</option><option value="last7" selected>Últimos 7 dias</option><option value="last14">Últimos 14 dias</option><option value="month">Este mês</option><option value="year">Este ano</option></select><select id="stats-room" aria-label="Filtrar estatísticas por sala"><option value="" disabled hidden selected>Sala</option><option value="all">Todas as salas</option><option value="study">Estudos</option><option value="work">Trabalho</option></select></div><div class="stats-summary"><div><small>Total no período</small><strong id="total-focus"></strong></div><div class="study"><small>● Estudos</small><strong id="study-focus"></strong></div><div class="work"><small>● Trabalho</small><strong id="work-focus"></strong></div></div><div class="chart-card"><div class="chart-heading"><span>Tempo de foco</span><span id="chart-unit">Horas e minutos</span></div><div class="chart-layout"><div id="chart-scale" aria-hidden="true"></div><div id="chart" role="img" aria-label="Tempo de foco por intervalo"></div></div><p id="empty-stats" class="hint">Gráfico de exemplo · Nenhum foco registrado neste período.</p></div><div class="stats-footer"><span>Horário local · semana começa na segunda</span><button id="export">↓ Exportar histórico</button></div>`;
 document.body.insertAdjacentHTML('beforeend', `<div id="toast" role="status" popover="manual"></div><dialog id="settings"><header><h2>Seu ritmo de foco</h2><button data-close aria-label="Fechar">×</button></header><form id="settings-form"><p>Defina a duração de cada sessão, em minutos.</p><label>Pomodoro<input name="focus" type="number" min="1" max="240" required></label><label>Pausa curta<input name="short" type="number" min="1" max="120" required></label><label>Pausa longa<input name="long" type="number" min="1" max="120" required></label><p class="hint">Salvar pausa e reinicia o temporizador. O foco já registrado é preservado. Cada etapa é iniciada manualmente.</p><button class="primary">Salvar tempos</button></form><hr><label>Ambiente visual<select id="background"><option value="forest">Cinza escuro</option><option value="night">Noite tranquila</option><option value="warm">Fim de tarde</option></select></label><label class="file-label">Usar uma imagem de fundo<input id="background-file" type="file" accept="image/*"></label><p class="hint">A imagem personalizada vale para esta sessão.</p><button id="notify">Ativar aviso do navegador</button></dialog>`);
 $('#task-date').value = dayKey();
 $('#today-label').textContent = new Date().toLocaleDateString('pt-BR', {weekday:'long',day:'numeric',month:'long'});
@@ -58,18 +59,27 @@ function updateTimer() {
   $('#clock').textContent = time; document.title = `${state.running ? time+' · ' : ''}Sussa`;
   $('#toggle-timer .timer-action-label').textContent = state.running ? 'Ⅱ Pausar' : state.remaining === 0 ? '↻ Nova sessão' : '▶ Iniciar';
   $('#toggle-timer').dataset.running = String(state.running);
-  $('#timer-room').textContent = `${roomName(state.room)} · ${state.mode === 'focus' ? 'FOCO' : 'PAUSA'}`;
+  $('#timer-room').textContent = `${roomName(state.room)} · ${state.waitingForBreak ? (state.mode === 'short' ? 'PAUSA CURTA EM' : 'PAUSA LONGA EM') : state.mode === 'focus' ? 'FOCO' : 'PAUSA'}`;
   $$('[data-room]').forEach(b => { b.classList.toggle('active', b.dataset.room===state.room); b.setAttribute('aria-pressed',b.dataset.room===state.room); });
   $$('[data-mode]').forEach(b => { b.classList.toggle('active',b.dataset.mode===state.mode); b.setAttribute('aria-pressed',b.dataset.mode===state.mode); });
-  $('#timer-progress i').style.width = `${100 - state.remaining / (state.durations[state.mode]*60000)*100}%`;
+  $('#timer-progress i').style.width = `${100 - state.remaining / (state.waitingForBreak ? breakDelay : state.durations[state.mode]*60000)*100}%`;
   updateTray();
 }
 function tick() {
   if (!owned) return;
-  const finished = advance(state);
-  if (finished) {
-    mixer.alarm(state.alarm).catch(()=>{}); toast(state.mode==='focus'?'Sessão concluída. Hora de uma pausa!':'Pausa concluída. Pronto para continuar?');
-    if ('Notification' in window && Notification.permission === 'granted') new Notification('Sussa', {body:state.mode==='focus'?'Seu Pomodoro terminou. Faça uma pausa.':'Sua pausa terminou.'});
+  const previousSecond = Math.ceil(state.remaining / 1000);
+  const finished = advancePomodoro(state);
+  const second = Math.ceil(state.remaining / 1000);
+  if (!finished && state.alarm.countdown && state.running && second >= 1 && second <= countdownSeconds && second < previousSecond) {
+    mixer.alarm(state.alarm, 'tick', second).catch(()=>{});
+  }
+  if (finished && finished !== 'break-start') {
+    const message = finished === 'focus' ? (state.waitingForBreak ? 'Foco concluído. A pausa começa em 10 segundos.' : 'Foco concluído. Pressione iniciar para começar a pausa.')
+      : finished === 'cycle-end' ? 'Ciclo concluído. Quatro pomodoros completos!'
+      : state.running ? 'Pausa concluída. Novo foco iniciado.' : 'Pausa concluída.';
+    mixer.alarm(state.alarm).catch(()=>{});
+    toast(message);
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('Sussa', {body:message});
   }
   updateTimer();
   // Com a janela escondida, grava só a cada minuto (o cursor salvo permite recuperar o tempo decorrido).
@@ -83,6 +93,20 @@ function renderTasks() {
   $('#task-count').textContent = `${roomName(state.room)} · ${tasks.filter(t=>t.done).length} de ${tasks.length} concluídas`;
   $('#task-list').innerHTML = tasks.length ? tasks.map(t=>`<div class="task ${t.done?'done':''}"><label><input type="checkbox" data-task="${escape(t.id)}" ${t.done?'checked':''}><span>${escape(t.title)}</span></label><button data-delete="${escape(t.id)}" aria-label="Excluir ${escape(t.title)}">×</button></div>`).join('') : `<div class="empty"><span>☷</span><p>Um dia com espaço para o que importa.</p><small>Adicione sua primeira tarefa de ${roomName(state.room).toLowerCase()}.</small></div>`;
 }
+const chart = $('#chart');
+function positionChartTip(event) {
+  const column = event.target.closest('.bar-column');
+  if (!column) return;
+  const rect = column.getBoundingClientRect();
+  const panel = chart.closest('.chart-card').getBoundingClientRect();
+  const flip = panel.right - event.clientX < 125;
+  column.style.setProperty('--tip-x', (event.clientX - rect.left + (flip ? -12 : 12)) + 'px');
+  column.style.setProperty('--tip-y', (event.clientY - rect.top - 8) + 'px');
+  column.style.setProperty('--tip-shift', flip ? '-100%' : '0%');
+}
+chart.addEventListener('pointerover', positionChartTip);
+chart.addEventListener('pointermove', positionChartTip);
+let previousChartMarkup;
 function renderStats() {
   const reportDate = new Date();
   const [start,end] = bounds(period,reportDate);
@@ -96,16 +120,26 @@ function renderStats() {
   $('#study-focus').parentElement.hidden=Boolean(filter)&&filter!=='study';
   $('#work-focus').parentElement.hidden=Boolean(filter)&&filter!=='work';
   section('stats').querySelector('.stats-summary').classList.toggle('single-room',Boolean(filter));
-  const data = buckets(state.sessions,period,reportDate,filter);
+  const recorded = buckets(state.sessions,period,reportDate,filter);
+  const isExample = recorded.every(bucket => bucket.value === 0);
+  const exampleMinutes = [25, 45, 0, 35, 50, 15, 30];
+  const data = isExample ? recorded.map((bucket, index) => ({
+    ...bucket, value: exampleMinutes[index % exampleMinutes.length] * 60000
+  })) : recorded;
+  $('#chart-unit').textContent = isExample ? 'Exemplo · Horas e minutos' : 'Horas e minutos';
   const peak = Math.max(60000,...data.map(d=>d.value));
   const stepMinutes = Math.max(5,Math.ceil(peak / 60000 / 4 / 5)*5);
   const max = stepMinutes*4*60000;
   const axisLabel = minutes => duration(minutes * 60000);
   $('#chart-scale').innerHTML = [4,3,2,1,0].map(n=>`<span>${axisLabel(n*stepMinutes)}</span>`).join('');
   $('#chart').classList.toggle('dense-chart',data.length>12);
-  $('#chart').innerHTML = data.map((d,i)=>`<div class="bar-column" title="${escape(d.label)}: ${duration(d.value)}"><div class="bar-track"><i style="height:${d.value/max*100}%"></i></div><span>${data.length>12 && i!==data.length-1 && (i%Math.ceil(data.length/8)!==0 || i>data.length-4) ? '' : escape(d.label)}</span></div>`).join('');
-  $('#chart').setAttribute('aria-label',data.map(d=>`${d.label}: ${duration(d.value)}`).join('; '));
-  $('#empty-stats').hidden = data.some(d=>d.value>0);
+  const chartMarkup = data.map((d,i)=>`<div class="bar-column" data-detail="${['last7','last14','month'].includes(period) ? 'Dia ' : ''}${escape(d.label)} · ${duration(d.value)}"><div class="bar-track"><i style="height:${d.value/max*100}%"></i></div><span>${data.length>12 && i!==data.length-1 && (i%Math.ceil(data.length/8)!==0 || i>data.length-4) ? '' : escape(d.label)}</span></div>`).join('');
+  if (chartMarkup !== previousChartMarkup) {
+    $('#chart').innerHTML = chartMarkup;
+    previousChartMarkup = chartMarkup;
+  }
+  $('#chart').setAttribute('aria-label',(isExample ? 'Gráfico de exemplo. ' : '') + data.map(d=>`${d.label}: ${duration(d.value)}`).join('; '));
+  $('#empty-stats').hidden = !isExample;
 }
 function renderMedia() {
   $('#media-url').value = state.media;
@@ -119,8 +153,8 @@ $('#toggle-timer').onclick = async () => {
   tick(); if (state.running) { state.running = false; state.cursor = null; } else { if (!state.remaining) state.remaining = state.durations[state.mode]*60000; state.running = true; state.cursor = Date.now(); }
   updateTimer(); save(); await syncMixer().catch(()=>toast('O áudio não está disponível neste navegador.'));
 };
-$('#reset').onclick = () => { tick(); state.running = false; state.cursor = null; state.remaining = state.durations[state.mode]*60000; updateTimer(); save(); };
-$$('[data-mode]').forEach(b=>b.onclick=()=>{ if(state.mode===b.dataset.mode)return; tick(); state.mode=b.dataset.mode; state.running=false; state.cursor=null; state.remaining=state.durations[state.mode]*60000; updateTimer();save(); });
+$('#reset').onclick = () => { tick(); state.waitingForBreak=false; state.autoCycle=false; state.running = false; state.cursor = null; state.remaining = state.durations[state.mode]*60000; updateTimer(); save(); };
+$$('[data-mode]').forEach(b=>b.onclick=()=>{ if(state.mode===b.dataset.mode)return; tick(); state.waitingForBreak=false; state.autoCycle=false; state.mode=b.dataset.mode; state.running=false; state.cursor=null; state.remaining=state.durations[state.mode]*60000; updateTimer();save(); });
 $$('[data-room]').forEach(b=>b.onclick=()=>{ tick(); state.room=b.dataset.room; updateTimer(); renderTasks();save(); });
 $$('[data-scroll]').forEach(b=>b.onclick=()=>{ section(b.dataset.scroll).scrollIntoView({behavior:'smooth',block:'start'}); $$('[data-scroll]').forEach(x=>x.classList.toggle('nav-active',x===b)); });
 $$('[data-dialog]').forEach(b=>b.onclick=()=>{
@@ -131,8 +165,15 @@ $$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#settings-form').onsubmit=e=>{
   e.preventDefault();
   const changed=Object.keys(state.durations).some(mode=>state.durations[mode]!==Number(e.target.elements[mode].value));
-  if(changed){tick();for(const mode of Object.keys(state.durations))state.durations[mode]=Number(e.target.elements[mode].value);state.running=false;state.cursor=null;state.remaining=state.durations[state.mode]*60000;}
-  state.alarm={sound:$('#alarm-sound').value,volume:Number($('#alarm-volume').value)};
+  if(changed){tick();state.waitingForBreak=false;state.autoCycle=false;for(const mode of Object.keys(state.durations))state.durations[mode]=Number(e.target.elements[mode].value);state.running=false;state.cursor=null;state.remaining=state.durations[state.mode]*60000;}
+  state.cycleMode = $('#cycle-mode').value;
+  if (state.cycleMode === 'manual' && state.waitingForBreak) {
+    state.waitingForBreak = false;
+    state.running = false;
+    state.cursor = null;
+    state.remaining = state.durations[state.mode] * 60000;
+  }
+  state.alarm=selectedAlarm();
   save();updateTimer();$('#settings').close();
 };
 $('#task-form').onsubmit=e=>{e.preventDefault(); const title=$('#task-title').value.trim();if(!title)return;state.tasks.push({id:crypto.randomUUID(),title,date:$('#task-date').value,room:state.room,done:false});$('#task-title').value='';save();renderTasks();};
@@ -156,19 +197,35 @@ $('#notify').onclick=async()=>{if(!('Notification'in window))return toast('Este 
 $('#export').onclick=()=>{tick();const url=URL.createObjectURL(new Blob([JSON.stringify({exportedAt:new Date().toISOString(),sessions:state.sessions,tasks:state.tasks,notes:state.notes},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`sussa-${dayKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 const alarmSettings = document.createElement('fieldset');
 alarmSettings.className = 'alarm-settings';
-alarmSettings.innerHTML = `<legend>Alarme ao terminar</legend><label>Som<select id="alarm-sound"><option value="bell">Sinal clássico</option><option value="chime">Sinos</option><option value="soft">Suave</option><option value="digital">Digital</option><option value="none">Sem som</option></select></label><label>Volume<div class="alarm-volume"><input id="alarm-volume" type="range" min="0" max="100" aria-label="Volume do alarme"><output id="alarm-volume-value"></output></div></label><button id="preview-alarm" type="button">Ouvir som</button>`;
+alarmSettings.innerHTML = `<legend>Alarme ao terminar</legend><label>Som<select id="alarm-sound">${Object.entries(alarmLabels).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}<option value="none">Silêncio</option></select></label><label>Volume<div class="alarm-volume"><input id="alarm-volume" type="range" min="0" max="100" aria-label="Volume do alarme"><output id="alarm-volume-value"></output></div></label><div class="alarm-actions"><button id="alarm-countdown" type="button" aria-label="Contagem sonora de três segundos">3s</button><button id="preview-alarm" type="button" aria-label="Ouvir prévia do alarme" title="Ouvir prévia do alarme">${icon('sound')}</button></div>`;
 const timerSettingsForm=$('#settings-form');
 timerSettingsForm.querySelectorAll('p').forEach(note=>note.remove());
 const durationSettings=document.createElement('fieldset');durationSettings.className='duration-settings';
 durationSettings.innerHTML='<legend>Duração <span>(min)</span></legend>';
 durationSettings.append(...timerSettingsForm.querySelectorAll(':scope>label'));
+durationSettings.insertAdjacentHTML('beforeend', '<label>Avanço do ciclo<select id="cycle-mode"><option value="auto">Automático</option><option value="manual">Manual</option></select></label>');
 const saveSettings=timerSettingsForm.querySelector(':scope>button');saveSettings.textContent='Salvar';
 saveSettings.title='Salvar configurações. Alterar a duração reinicia o temporizador.';
 timerSettingsForm.replaceChildren(durationSettings,alarmSettings,saveSettings);
-$('#alarm-sound').value=state.alarm.sound;
-$('#alarm-volume').value=state.alarm.volume;
+const countdownButton = $('#alarm-countdown');
+function selectedAlarm() {
+  return { sound: $('#alarm-sound').value, volume: Number($('#alarm-volume').value), countdown: countdownButton.getAttribute('aria-pressed') === 'true' };
+}
+function showSavedTimerSettings() {
+  $('#cycle-mode').value = state.cycleMode;
+  $('#alarm-sound').value = state.alarm.sound;
+  $('#alarm-volume').value = state.alarm.volume;
+  countdownButton.setAttribute('aria-pressed', String(state.alarm.countdown));
+  updateAlarmControls();
+}
+countdownButton.onclick = () => {
+  countdownButton.setAttribute('aria-pressed', String(!selectedAlarm().countdown));
+  updateAlarmControls();
+};
 function updateAlarmControls(){
   const silent=$('#alarm-sound').value==='none';
+  countdownButton.disabled = silent;
+  countdownButton.title = selectedAlarm().countdown ? 'Desativar a contagem de 3 segundos' : 'Ativar a contagem de 3 segundos';
   $('#alarm-volume').disabled=silent;
   $('#preview-alarm').disabled=silent||Number($('#alarm-volume').value)===0;
   $('#alarm-volume-value').textContent=`${$('#alarm-volume').value}%`;
@@ -177,10 +234,10 @@ $('#alarm-sound').onchange=updateAlarmControls;
 $('#alarm-volume').oninput=updateAlarmControls;
 $('#preview-alarm').onclick=async()=>{
   if(muted)return toast('Ative os sons no mixer para ouvir o alarme.');
-  try{await mixer.set('master',state.volumes.master);await mixer.alarm({sound:$('#alarm-sound').value,volume:Number($('#alarm-volume').value)});}catch{toast('Não foi possível reproduzir o som.');}
+  try{await mixer.set('master',state.volumes.master);const alarm = selectedAlarm(); await mixer.alarm(alarm, alarm.countdown ? 'preview' : 'finish');}catch{toast('Não foi possível reproduzir o som.');}
 };
-timerSettingsForm.addEventListener('settings:open',()=>{$('#alarm-sound').value=state.alarm.sound;$('#alarm-volume').value=state.alarm.volume;updateAlarmControls();});
-updateAlarmControls();
+timerSettingsForm.addEventListener('settings:open', showSavedTimerSettings);
+showSavedTimerSettings();
 initNotes({state,save,canEdit:()=>owned});
 initAmbience({state, save, mixer, toast, syncVolumes: syncMixer});
 initWorkspace({state, save, toast});
@@ -197,4 +254,4 @@ document.addEventListener('keydown',()=>{document.body.dataset.inputMode='keyboa
 function start(){owned=true;tick();renderTasks();renderMedia();renderStats();setInterval(tick,1000);document.body.dataset.ready="true";}
 if(navigator.locks)navigator.locks.request('sussa-writer',{ifAvailable:true},async lock=>{if(!lock){toast('Outra aba está aberta. Use apenas uma aba para registrar seu foco.');document.body.classList.add('read-only');updateTimer();renderTasks();renderMedia();renderStats();$$('button,input,select,textarea').forEach(el=>el.disabled=true);return;}start();await new Promise(()=>{});});else start();
 document.addEventListener('visibilitychange',()=>{if(owned)tick();});
-window.addEventListener('pagehide',()=>{if(owned){advance(state);save();}});
+window.addEventListener('pagehide',()=>{if(owned){advancePomodoro(state);save();}});

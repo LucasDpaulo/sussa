@@ -61,3 +61,53 @@ test('cycle counts only finished focus sessions, resets after long break or a ne
   assert.equal(cycleCount(s, day + 1.4e6), 1);
   assert.equal(cycleCount(s, day + 86400000), 0, 'next day starts empty');
 });
+
+test('auto cycle tracks four focuses, waits before each break and finishes after the second long break', async () => {
+  const { advancePomodoro, breakDelay } = await import('../src/core.js');
+  const s = initialState();
+  Object.assign(s, {running:true, cursor:1000, remaining:60000, durations:{focus:1, short:2, long:3}});
+  const restored = structuredClone(s);
+  let now = 1000;
+  for (const [index, mode] of ['short','long','short','long'].entries()) {
+    now += 60000;
+    assert.equal(advancePomodoro(s, now), 'focus');
+    assert.equal(s.mode, mode);
+    assert.equal(s.cycle, index + 1);
+    assert.equal(s.remaining, breakDelay);
+    advancePomodoro(s, now + 9000);
+    assert.equal(s.remaining, 1000);
+    now += breakDelay;
+    assert.equal(advancePomodoro(s, now), 'break-start');
+    now += s.durations[mode] * 60000;
+    advancePomodoro(s, now);
+    assert.equal(s.mode, 'focus');
+  }
+  assert.equal(s.running, false);
+  assert.equal(s.completed, 4);
+  advancePomodoro(restored, now + 86400000);
+  assert.deepEqual(restored, s);
+  assert.equal(total(s.sessions, 0, now), 240000);
+});
+
+test('manual cycle selects each next stage at its full duration and waits for play', async () => {
+  const { advancePomodoro } = await import('../src/core.js');
+  const s = initialState();
+  s.cycleMode = 'manual';
+  let now = 1000;
+  for (const [index, pause] of ['short', 'long', 'short', 'long'].entries()) {
+    for (const next of [pause, 'focus']) {
+      s.running = true;
+      s.cursor = now;
+      now += s.remaining;
+      advancePomodoro(s, now);
+      assert.equal(s.mode, next);
+      assert.equal(s.remaining, s.durations[next] * 60000);
+      assert.equal(s.running, false);
+      assert.ok(!s.waitingForBreak);
+      assert.equal(s.cycle, index + 1);
+      now += 15000;
+      assert.equal(advancePomodoro(s, now), null);
+    }
+  }
+  assert.equal(s.completed, 4);
+});

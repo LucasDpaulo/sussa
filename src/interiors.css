@@ -272,6 +272,7 @@
   }
 }
 @media(prefers-reduced-transparency:reduce){
+  .workspace[data-surface-style^=glass] .bar-volume-popover,
   .workspace[data-surface-style^=glass] #workspace-ui>.floating-panel,
   .workspace[data-surface-style^=glass] :is(dialog,#settings,.info-popover,.room-menu),
   .workspace[data-surface-style^=glass] #timer-config #settings-form{
@@ -316,7 +317,7 @@
   --smoked-fill:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
   --smoked-filter:blur(5px) saturate(1) contrast(.85) brightness(.91);
 }
-.workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,#compact-tools){
+.workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,.bar-volume-popover,#compact-tools){
   background:var(--smoked-fill)!important;
   backdrop-filter:var(--smoked-filter) var(--panel-refraction, brightness(1))!important;
   -webkit-backdrop-filter:var(--smoked-filter) var(--panel-refraction, brightness(1))!important;
@@ -350,7 +351,7 @@
 }
 @media(prefers-reduced-transparency:reduce){
   .workspace[data-surface-style=glass2]{--smoked-fill:#232c39;--smoked-filter:none}
-  .workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,#compact-tools){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,.bar-volume-popover,#compact-tools){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
 
 .workspace[data-surface-style=glass2] :is(.mode-tabs button,.window-handle,#timer-config>summary){
@@ -373,3 +374,103 @@
 
 .workspace[data-surface-style=glass2] #youtube-catalog{border-radius:28px}
 .workspace #choose-background{width:100%;margin:6px 0}
+
+.workspace #viewport-1-winner-stats #chart {
+  background-image: repeating-linear-gradient(to top, #d9e6fa33 0 1px, transparent 1px 35px);
+  box-shadow: inset 0 1px #d9e6fa33;
+}
+.workspace #viewport-1-winner-stats :is(#chart-scale, #chart-unit, #chart .bar-column>span) {
+  color: #e1e8f2;
+}
+.workspace #chart .bar-column { position: relative; }
+.workspace #chart .bar-column:hover .bar-track { background: #c6deff14; }
+.workspace #chart .bar-column:hover i { background: #dceaff; }
+.workspace #chart .bar-column::after {
+  content: attr(data-detail);
+  position: absolute;
+  z-index: 1;
+  top: var(--tip-y);
+  left: var(--tip-x);
+  transform: translateX(var(--tip-shift));
+  padding: 6px 11px;
+  border: 1px solid var(--detail-line);
+  border-radius: var(--detail-control-radius);
+  background: var(--detail-fill), #30343dd9;
+  color: var(--detail-text);
+  box-shadow: 0 2px 8px #10172340;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+.workspace[data-surface-style^=glass] #chart .bar-column::after {
+  background: var(--frosted-fill), var(--frosted-base);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--glass-shadow);
+}
+@media (any-hover: hover) {
+  .workspace #chart .bar-column:hover::after {
+    visibility: visible;
+    opacity: 1;
+    transition: visibility 0s 600ms, opacity 120ms ease 600ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace #chart .bar-column:hover::after { transition-duration: 0s; }
+}
+
+.workspace[data-surface-style^=glass] #scene-bar :is(#bar-volume, #bar-seek) {
+  appearance: none;
+  background: transparent;
+  --glass-thumb: radial-gradient(circle at 35% 25%, #fffffff2, #e1eeff94 46%, #a6b9d47a 76%, #ffffffbf);
+}
+.workspace[data-surface-style^=glass] :is(#bar-volume, #bar-seek)::-webkit-slider-runnable-track {
+  width: 6px;
+  border-radius: 6px;
+  background: linear-gradient(var(--fill-direction, to top), #dcecff9c var(--fill), #18202d38 var(--fill));
+  box-shadow: inset 0 0 0 1px #ffffff52, inset 1px 0 2px #10162247;
+}
+.workspace[data-surface-style^=glass] :is(#bar-volume, #bar-seek)::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-left: -4px;
+  border: 1px solid #ffffffc9;
+  border-radius: 50%;
+  background: var(--glass-thumb);
+  backdrop-filter: blur(3px);
+  box-shadow: inset 0 1px 1px #fffc, 0 1px 4px #11182766;
+}
+.workspace[data-surface-style^=glass] :is(#bar-volume, #bar-seek)::-moz-range-track {
+  width: 6px;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(var(--fill-direction, to top), #dcecff9c var(--fill), #18202d38 var(--fill));
+  box-shadow: inset 0 0 0 1px #ffffff52;
+}
+.workspace[data-surface-style^=glass] :is(#bar-volume, #bar-seek)::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #ffffffc9;
+  border-radius: 50%;
+  background: var(--glass-thumb);
+  box-shadow: inset 0 1px 1px #fffc, 0 1px 4px #11182766;
+}
+
+.workspace[data-surface-style^=glass] #scene-bar #bar-seek {
+  --fill-direction: to right;
+  height: 20px;
+}
+.workspace[data-surface-style^=glass] #scene-bar #bar-seek::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 6px;
+}
+.workspace[data-surface-style^=glass] #scene-bar #bar-seek::-webkit-slider-thumb {
+  margin: -4px 0 0;
+}
+.workspace[data-surface-style^=glass] #scene-bar #bar-seek::-moz-range-track {
+  width: 100%;
+  height: 6px;
+}

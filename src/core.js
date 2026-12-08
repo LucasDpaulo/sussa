@@ -1,6 +1,6 @@
 export const dayKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 export function initialState() {
-  return { version: 1, room: 'study', mode: 'focus', durations: { focus: 50, short: 10, long: 20 }, remaining: 3000000, running: false, cursor: null, sessions: [], tasks: [], media: '', background: 'forest', volumes: { master: 60, rain: 0, ocean: 0, fire: 0, delta: 0, theta: 0 }, completed: 0 };
+  return { version: 1, room: 'study', mode: 'focus', cycleMode: 'auto', durations: { focus: 50, short: 10, long: 20 }, remaining: 3000000, running: false, cursor: null, sessions: [], tasks: [], media: '', background: 'forest', volumes: { master: 60, rain: 0, ocean: 0, fire: 0, delta: 0, theta: 0 }, completed: 0 };
 }
 // Account only for elapsed focus, capped at the end of the current timer.
 export function advance(state, now = Date.now()) {
@@ -17,7 +17,7 @@ export function advance(state, now = Date.now()) {
   if (state.remaining <= 0) {
     state.running = false; state.cursor = null;
     if (state.mode === 'focus') { state.completed++; completeCycle(state, endedAt); }
-    else if (state.mode === 'long') state.cycle = 0;
+    else if (state.mode === 'long' && !state.autoCycle) state.cycle = 0;
     return true;
   }
   return false;
@@ -26,13 +26,60 @@ export function advance(state, now = Date.now()) {
 // zera o ciclo, e um dia novo também. Um 5º foco sem a pausa longa começa um ciclo novo.
 export const CYCLE = 4;
 export function cycleCount(state, now = Date.now()) {
-  return state.cycleDay === dayKey(new Date(now)) ? Math.min(CYCLE, state.cycle || 0) : 0;
+  return state.autoCycle || state.cycleDay === dayKey(new Date(now)) ? Math.min(CYCLE, state.cycle || 0) : 0;
 }
 function completeCycle(state, at) {
   const done = cycleCount(state, at);
   state.cycle = done >= CYCLE ? 1 : done + 1;
   state.cycleDay = dayKey(new Date(at));
 }
+export const breakDelay = 10000;
+
+// Advance from actual deadlines so a delayed tick never extends a break or counts it as focus.
+export function advancePomodoro(state, now = Date.now()) {
+  let event = null;
+  if (state.running && state.mode === 'focus' && !state.autoCycle) {
+    state.cycle = cycleCount(state, state.cursor) % CYCLE;
+    state.autoCycle = true;
+  }
+  while (state.running) {
+    const deadline = state.cursor + state.remaining;
+    if (state.waitingForBreak) {
+      if (now < deadline) {
+        state.remaining -= Math.max(0, now - state.cursor);
+        state.cursor = now;
+        break;
+      }
+      state.waitingForBreak = false;
+      state.remaining = state.durations[state.mode] * 60000;
+      state.cursor = deadline;
+      event = 'break-start';
+      continue;
+    }
+    const mode = state.mode;
+    if (!advance(state, Math.min(now, deadline))) break;
+    event = mode;
+    if (!state.autoCycle && state.cycleMode !== 'manual') break;
+    if (mode === 'focus') {
+      state.mode = state.cycle % 2 ? 'short' : 'long';
+      state.waitingForBreak = state.cycleMode !== 'manual';
+      state.remaining = state.waitingForBreak ? breakDelay : state.durations[state.mode] * 60000;
+    } else {
+      state.mode = 'focus';
+      state.remaining = state.durations.focus * 60000;
+      if (state.cycle >= CYCLE) {
+        state.autoCycle = false;
+        event = 'cycle-end';
+        break;
+      }
+    }
+    if (state.cycleMode === 'manual') break;
+    state.running = true;
+    state.cursor = deadline;
+  }
+  return event;
+}
+
 export function bounds(period, date = new Date()) {
   const start = new Date(date); start.setHours(0, 0, 0, 0);
   if (period === 'last7' || period === 'last14') {

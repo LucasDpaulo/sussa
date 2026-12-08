@@ -1,3 +1,4 @@
+import { breakDelay } from './core.js';
 // Modo na barra (só no app desktop): a janela some, o timer aparece na barra do sistema
 // e o menu do ícone mostra o que está rodando, com pausa e controles de volume.
 const modeName = { focus: 'Foco', short: 'Pausa curta', long: 'Pausa longa' };
@@ -38,10 +39,10 @@ export async function drawTrayIcon({ text, clock: time, progress, mode, running,
 }
 
 export function trayView(state, now = Date.now()) {
-  const full = state.durations[state.mode] * 60000, minutes = Math.ceil(state.remaining / 60000);
+  const full = state.waitingForBreak ? breakDelay : state.durations[state.mode] * 60000, minutes = Math.ceil(state.remaining / 60000);
   const text = state.remaining <= 0 ? '✓' : minutes < 100 ? String(minutes) : `${Math.round(minutes / 60)}h`;
   const title = `${modeName[state.mode] ?? 'Foco'} · ${state.room === 'work' ? 'Trabalho' : 'Estudos'}`;
-  const detail = state.remaining <= 0 ? 'Sessão concluída'
+  const detail = state.waitingForBreak ? `${state.running ? 'Início da pausa em' : 'Espera pausada em'} ${clock(state.remaining)}` : state.remaining <= 0 ? 'Sessão concluída'
     : state.running ? `${minutes} min restantes · até ${hour(new Date(now + state.remaining))}`
     : `Pausado · ${clock(state.remaining)} restantes`;
   const action = state.running ? 'Pausar' : state.remaining <= 0 ? 'Nova sessão' : state.remaining >= full ? 'Iniciar' : 'Retomar';

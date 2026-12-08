@@ -13,7 +13,7 @@ app.whenReady().then(async () => {
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['https://*/*'] }, (_, done) => done({ cancel: true }));
     const window = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } });
     const file = join(directory, 'catalog.html');
-    writeFileSync(file, '<body><div id="youtube-slot"></div><style>dialog {height:400px;overflow:auto} #yt-grid {display:grid;grid-template-columns:repeat(3,1fr)} .yt-card {height:100px} img {display:none}</style></body>');
+    writeFileSync(file, '<body><div id="scene"></div><div id="now-favorite"></div><div id="youtube-slot"></div><style>dialog {height:400px;overflow:auto} #yt-grid {display:grid;grid-template-columns:repeat(3,1fr)} .yt-card {height:100px} img {display:none}</style></body>');
     await window.loadFile(file);
     console.log(await window.webContents.executeJavaScript(`(async () => {
       let fail = false;
@@ -27,7 +27,11 @@ app.whenReady().then(async () => {
         }, embeddable: async () => true
       };
       const {initYouTubeCatalog} = await import(${JSON.stringify(pathToFileURL(resolve('src/youtube.js')).href)});
-      initYouTubeCatalog({preferences: {scene:'forest', videoUrl:''}, save(){}, toast(){}, play(){}});
+      const preferences = {scene:'forest', videoUrl:''};
+      const updateNow = initYouTubeCatalog({preferences, save(){}, toast(){}, play(video){
+        Object.assign(preferences, {scene:'youtube', videoUrl:'https://youtu.be/' + video.id, videoTitle:video.title, videoChannel:video.channel});
+        updateNow();
+      }});
       const $ = s => document.querySelector(s);
       const wait = async fn => { for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,20));}throw Error('Timed out: '+$('#yt-status').textContent); };
       const count = () => document.querySelectorAll('.yt-card').length;
@@ -74,7 +78,31 @@ app.whenReady().then(async () => {
       if(count()!==1 || $('.yt-card').dataset.video!==firstVideo)throw Error('Favorite missing');
       $('.yt-star').click();
       if(count() || !$('#yt-status').textContent.includes('estrela'))throw Error('Favorite removal failed');
-      return 'PASS: refresh, favorites, scrolling, pagination, deduplication, retry, smooth category switching, stale responses and repeated selection';
+      $('[data-yt-category=link]').click();
+      $('#yt-link-url').value = 'https://youtu.be/abcdefghijk';
+      $('#yt-link-form').requestSubmit();
+      await wait(()=>!dialog.open);
+      $('#now-favorite button').click();
+      $('#open-youtube').click();
+      $('[data-yt-category=favorites]').click();
+      if ($('.yt-card')?.dataset.video !== 'abcdefghijk') throw Error('Link favorite missing');
+      dialog.close();
+
+      const {initSceneBar} = await import(${JSON.stringify(pathToFileURL(resolve('src/scene-bar.js')).href)});
+      let sought;
+      const bar = initSceneBar({preferences, isVideoScene:()=>true, isPaused:()=>false, seek:time=>{sought=time;}});
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      bar.listen(frame);
+      window.dispatchEvent(new MessageEvent('message', {origin:'https://www.youtube-nocookie.com', source:frame.contentWindow,
+        data:JSON.stringify({event:'infoDelivery',info:{duration:300,currentTime:90}})}));
+      if ($('#bar-time').textContent !== '1:30 / 5:00' || $('#bar-timeline').hidden) throw Error('Timeline missing');
+      $('#bar-seek').value = 12;
+      $('#bar-seek').dispatchEvent(new Event('change'));
+      if (sought !== 12) throw Error('Seeking backward failed');
+      bar.listen(null);
+      if (!$('#bar-timeline').hidden) throw Error('Stale timeline');
+      return 'PASS: link favorites, video timeline, refresh, favorites, scrolling, pagination, deduplication, retry, smooth category switching, stale responses and repeated selection';
     })()`));
   } catch (error) { console.error(error); process.exitCode = 1; }
   finally { clearTimeout(timeout); app.quit(); }

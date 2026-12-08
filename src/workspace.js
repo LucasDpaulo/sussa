@@ -55,7 +55,7 @@ export function initWorkspace({state, save, toast}) {
   nav.innerHTML=Object.keys(labels).map(name=>`<button data-panel="${name}" aria-controls="viewport-1-winner-${name}" aria-expanded="false"><span>${icon(name)}</span>${labels[name]}</button>`).join('');
 
   const spaces=document.createElement('div');spaces.id='viewport-1-winner-spaces';
-  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha um vídeo ou uma imagem para o fundo. O vídeo é controlado pela barra no rodapé da tela.</p><div id="youtube-slot"></div><button id="choose-background" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><input id="background-file" type="file" accept="image/*" hidden><p id="scene-now" hidden></p><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
+  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha um vídeo ou uma imagem para o fundo. O vídeo é controlado pela barra no rodapé da tela.</p><div id="youtube-slot"></div><button id="choose-background" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><input id="background-file" type="file" accept="image/*" hidden><div id="scene-now" hidden><span>Tocando agora</span><b></b><small></small><div id="now-favorite"></div></div><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
   root.append(spaces);
   const settings=$('#settings');
   settings.innerHTML=`<header><h2>Aparência e foco</h2><button data-close aria-label="Fechar">×</button></header><p>Escolha o acabamento dos painéis e controles.</p><label>Visual<select id="surface-style"><option value="solid">Sólido</option><option value="glass">Glass</option><option value="glass2">Glass 2.0</option></select></label><label>Ocultar barras<input id="auto-hide" type="checkbox" ${preferences.autoHide?'checked':''}></label><label>Tempo de espera (s)<input id="hide-after" type="number" min="2" max="120" value="${preferences.hideAfter}"></label><p class="hint">As barras superior e lateral somem após a espera. Os painéis abertos continuam visíveis. Mova o mouse, toque na tela ou pressione uma tecla para mostrar as barras novamente.</p><button id="reset-layout">Restaurar posições</button><hr><button id="notify">Ativar notificações</button>`;
@@ -199,13 +199,16 @@ export function initWorkspace({state, save, toast}) {
   function youtubeVolume(){if(preferences.backgroundVolume>0){youtubeCommand('unMute');youtubeCommand('setVolume',[preferences.backgroundVolume]);}else youtubeCommand('mute');}
   function controls(){
     const now=$('#scene-now'),playing=preferences.scene==='youtube'&&preferences.videoTitle;
-    now.hidden=!playing;if(playing)now.innerHTML=`<span>Tocando agora</span><b></b><small></small>`,now.querySelector('b').textContent=preferences.videoTitle,now.querySelector('small').textContent=preferences.videoChannel||'';
+    now.hidden=!playing;
+    now.querySelector('b').textContent=preferences.videoTitle || '';
+    now.querySelector('small').textContent=preferences.videoChannel || '';
     sceneBar?.update();
   }
   let localUrl;
   function applyScene(){
     image.style.backgroundImage = preferences.scene === 'local' && localUrl ? 'url("' + localUrl + '")' : '';
     image.dataset.localUrl = preferences.scene === 'local' ? localUrl || '' : '';
+    sceneBar?.listen(null);
     youtube.hidden=true;youtube.replaceChildren();image.hidden=false;image.classList.toggle('neutral',preferences.scene==='neutral');$('#scene-status').textContent='';
     if(preferences.scene==='youtube'){
       const url=embedUrl(preferences.videoUrl),id=url.split('/').at(-1),iframe=document.createElement('iframe');
@@ -214,6 +217,7 @@ export function initWorkspace({state, save, toast}) {
       iframe.addEventListener('load',()=>{youtubeVolume();sceneBar?.listen(iframe);});
       youtube.append(iframe);youtube.hidden=false;image.hidden=true;
     }
+    updateNowPlaying();
     controls();
   }
   function togglePlay(){youtubePaused=!youtubePaused;youtubeCommand(youtubePaused?'pauseVideo':'playVideo');controls();}
@@ -222,15 +226,15 @@ export function initWorkspace({state, save, toast}) {
     setBackgroundVolume(event.detail);
     if (pausedForTray && preferences.backgroundVolume) { pausedForTray=false; youtubeCommand('playVideo'); }
   });
-  sceneBar=initSceneBar({preferences,save,isVideoScene:()=>preferences.scene==='youtube',isPaused:()=>youtubePaused,togglePlay,setVolume:setBackgroundVolume,
+  sceneBar=initSceneBar({preferences,save,isVideoScene:()=>preferences.scene==='youtube',isPaused:()=>youtubePaused,togglePlay,seek:seconds=>youtubeCommand('seekTo',[seconds,true]),setVolume:setBackgroundVolume,
     onYoutubeState:playerState=>{if(playerState===1||playerState===2){youtubePaused=playerState===2;controls();}}});
   // Modo na barra: vídeo de fundo sem som é só imagem, então pausa para poupar bateria.
   document.addEventListener('sussa:tray',e=>{
     if(e.detail==='entered'){pausedForTray=preferences.scene==='youtube'&&!youtubePaused&&!preferences.backgroundVolume;if(pausedForTray)youtubeCommand('pauseVideo');}
     else{if(pausedForTray&&preferences.scene==='youtube')youtubeCommand('playVideo');pausedForTray=false;}
   });
-  initYouTubeCatalog({preferences,save,toast,play:(video,{music})=>{
-    Object.assign(preferences,{scene:'youtube',videoUrl:`https://www.youtube.com/watch?v=${video.id}`,videoTitle:video.title,videoChannel:video.channel});
+  const updateNowPlaying=initYouTubeCatalog({preferences,save,toast,play:(video,{music})=>{
+    Object.assign(preferences,{scene:'youtube',videoUrl:`https://www.youtube.com/watch?v=${video.id}`,videoTitle:video.title,videoChannel:video.channel,videoMusic:music});
     // Vídeos de música (study with me, lo-fi) começam com som; paisagens seguem o volume escolhido.
     if(music&&!preferences.backgroundVolume)preferences.backgroundVolume=50;
     save();applyScene();

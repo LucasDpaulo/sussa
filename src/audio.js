@@ -1,3 +1,7 @@
+export const countdownSeconds = 3;
+export const alarmLabels = { relogio: 'Relógio', curto: 'Curto', alarme: 'Alarme', toque: 'Toque' };
+export const defaultAlarm = 'relogio';
+
 export class Mixer {
   constructor() { this.channels = {}; this.muted = false; this.volume = 60; this.pending = {}; this.levels = {}; }
   async start() {
@@ -59,30 +63,54 @@ export class Mixer {
   }
   setMusicVolume(value) { this.music?.gain.setTargetAtTime(value / 100, this.ctx.currentTime, .25); }
   setSpatial(enabled) { this.musicDepth?.gain.setTargetAtTime(enabled ? .35 : 0, this.ctx.currentTime, .5); }
-  async alarm({ sound = 'bell', volume = 70 } = {}) {
-    if (sound === 'none' || volume <= 0) return;
+  loadAlarmBuffer(name) {
+    this.alarmBuffers ??= new Map();
+    if (!this.alarmBuffers.has(name)) {
+      const loading = fetch(`/assets/audio/${name}.mp3`)
+        .then(response => {
+          if (!response.ok) throw new Error('Áudio do alarme indisponível');
+          return response.arrayBuffer();
+        })
+        .then(bytes => this.ctx.decodeAudioData(bytes))
+        .catch(error => { this.alarmBuffers.delete(name); throw error; });
+      this.alarmBuffers.set(name, loading);
+    }
+    return this.alarmBuffers.get(name);
+  }
+  async alarm({ sound = defaultAlarm, volume = 70 } = {}, phase = 'finish', secondsLeft = countdownSeconds) {
+    this.alarmNodes?.forEach(source => source.stop());
+    const nodes = this.alarmNodes = [];
+    if (sound === 'none' || volume <= 0 || this.muted) return;
     await this.start();
-    this.alarmNodes?.forEach(node => { try { node.stop(); } catch {} });
-    this.alarmNodes = [];
-    const patterns = {
-      bell: [660, 660, 660],
-      chime: [523.25, 659.25, 783.99, 1046.5],
-      soft: [440, 554.37, 659.25],
-      digital: [880, 660, 880, 660]
+    const [countdown, finish] = await Promise.all([
+      phase !== 'finish' && this.loadAlarmBuffer('piano-countdown'),
+      phase !== 'tick' && this.loadAlarmBuffer(Object.hasOwn(alarmLabels, sound) ? sound : defaultAlarm)
+    ]);
+    if (this.alarmNodes !== nodes || this.muted) return;
+    const start = this.ctx.currentTime;
+    const play = (buffer, delay, offset, duration) => {
+      const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      source.buffer = buffer;
+      gain.gain.value = volume / 100;
+      if (buffer === finish && duration < buffer.duration) {
+        const end = start + delay + duration;
+        gain.gain.setValueAtTime(volume / 100, end - .15);
+        gain.gain.linearRampToValueAtTime(0, end);
+      }
+      source.connect(gain);
+      gain.connect(this.master);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.start(start + delay, offset, duration);
+      nodes.push(source);
     };
-    const notes = patterns[sound] || patterns.bell;
-    const spacing = sound === 'soft' ? .55 : .35;
-    notes.forEach((hz, i) => {
-      const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
-      const t = this.ctx.currentTime + i * spacing;
-      osc.frequency.value = hz; osc.type = sound === 'digital' ? 'triangle' : 'sine';
-      gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(.17 * volume / 100, t + .02);
-      gain.gain.exponentialRampToValueAtTime(.001, t + spacing - .03);
-      osc.connect(gain); gain.connect(this.master);
-      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
-      osc.start(t); osc.stop(t + spacing); this.alarmNodes.push(osc);
-    });
+    if (countdown) {
+      const preview = phase === 'preview';
+      play(countdown, 0, preview ? 0 : countdownSeconds - secondsLeft, preview ? countdownSeconds : 1);
+    }
+    if (finish) {
+      const maxSeconds = sound === 'toque' ? 4 : 3;
+      play(finish, countdown ? countdownSeconds : 0, 0, Math.min(finish.duration, maxSeconds));
+    }
   }
   async mute(muted) {
     this.muted = muted;
