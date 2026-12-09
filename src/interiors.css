@@ -552,6 +552,15 @@
   background: #ffffff15;
   font-size: 13px;
 }
+/* O acionador fechado usa o mesmo acabamento do seletor de som. */
+.workspace #timer-config #cycle-glass-select [data-glass-host][aria-expanded=false]:not(:active) {
+  background: var(--glass-fill) !important;
+  border-color: #ffffff60 !important;
+  box-shadow: none !important;
+}
+#cycle-glass-select [data-glass-host][aria-expanded=false]:not(:active) > canvas {
+  opacity: 0;
+}
 #cycle-glass-select [data-glass-host] > svg {width: 16px; height: 16px; opacity: .6}
 .workspace [data-glass-popup][data-glass-skip] {
   border-radius: 24px;
@@ -579,7 +588,10 @@
 .workspace [data-glass-popup][data-glass-skip] [data-highlighted] {background: #ffffff1e}
 
 /* O vídeo é composto pelo navegador fora da textura usada pelo WebGL. */
-.workspace:has(#scene-youtube:not([hidden])) :is(#cycle-glass-select [data-glass-host], [data-glass-popup]) > canvas {
+.workspace:has(#scene-youtube:not([hidden])) #cycle-glass-select [data-glass-host] > canvas {
+  filter: opacity(.24);
+}
+.workspace:has(#scene-youtube:not([hidden])) [data-glass-popup] > canvas {
   filter: opacity(.42);
 }
 .workspace:has(#scene-youtube:not([hidden])) [data-glass-popup] > [data-glass-card-shadow] {

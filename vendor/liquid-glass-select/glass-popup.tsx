@@ -988,7 +988,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     surface = [s[0], s[1], s[2]]
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
     tint = light ? [1, 1, 1] : CARD.dark
-    cover = light ? CARD.tint : CARD.darkTint
+    cover = light ? CARD.tint : 0.14
     cardCover = light ? CARD.tint : CARD.darkTint
     cardTint = light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
