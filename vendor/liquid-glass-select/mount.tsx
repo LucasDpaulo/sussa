@@ -44,13 +44,14 @@ export function mountGlassSelect(host: HTMLElement, select: HTMLSelectElement, l
   };
 }
 
-export function mountPomodoroCard(panel: HTMLElement) {
+export function mountWorkspaceCard(panel: HTMLElement) {
   const host = document.createElement('div');
-  host.className = 'pomodoro-card-surface';
+  host.className = 'workspace-card-surface';
   host.setAttribute('aria-hidden', 'true');
+  host.dataset.glassSkip = '';
   panel.prepend(host);
   const root = createRoot(host);
-  root.render(<GlassCard className="pomodoro-card" tint={0.14} />);
+  root.render(<GlassCard className="workspace-card" tint={0.14} />);
   return () => {
     root.unmount();
     host.remove();

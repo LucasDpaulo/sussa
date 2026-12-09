@@ -14,7 +14,7 @@ body.workspace,html:has(body.workspace){height:100%;overflow:hidden;background:#
 .workspace #workspace-ui>#viewport-1-winner-hero{width:370px!important;overflow:visible}
 .workspace #workspace-ui>#viewport-1-winner-stats{width:580px!important}
 .workspace #workspace-ui>#viewport-1-winner-player{width:400px!important}
-.workspace #workspace-ui>.floating-panel>:not(.window-handle):not(.sr-only){margin:16px 18px}
+.workspace #workspace-ui>.floating-panel>:not(.workspace-card-surface):not(.window-handle):not(.sr-only){margin:16px 18px}
 .workspace #workspace-ui>.floating-panel>.panel-content{margin:18px}
 .workspace .window-handle{position:sticky;top:0;z-index:2;min-height:42px;display:flex;align-items:center;gap:14px;padding:6px 12px 6px 18px;border-bottom:1px solid #4d525a;background:#262c34;cursor:grab;touch-action:none;user-select:none;font-size:12px}
 .workspace .window-handle:active{cursor:grabbing}
@@ -85,7 +85,7 @@ body.focus-hidden .workspace-chrome *{pointer-events:none!important}
   .workspace #workspace-ui>#viewport-1-winner-stats,.workspace #workspace-ui>#viewport-1-winner-player{width:calc(100vw - 96px)!important}
   .workspace #clock{font-size:36px}.timer-row{gap:5px}.workspace #toggle-timer{min-width:75px;padding:5px 7px;font-size:11px}
   .workspace #reset{min-width:20px;width:20px;padding:2px}.workspace .mode-tabs{gap:5px}.workspace .mode-tabs button{font-size:10px}
-  .workspace #workspace-ui>.floating-panel>:not(.window-handle):not(.sr-only){margin:12px}
+  .workspace #workspace-ui>.floating-panel>:not(.workspace-card-surface):not(.window-handle):not(.sr-only){margin:12px}
   .workspace .sound-row{grid-template-columns:1fr 1fr 30px;font-size:10px;gap:5px}
   .workspace .window-handle{padding-left:12px}.workspace h2{font-size:13px}
   .workspace .periods{min-width:0;width:100%}.workspace .stats-summary{grid-template-columns:1fr}.workspace .stats-summary>div{border:0;padding:0}.workspace .stats-summary strong{font-size:22px}
@@ -269,7 +269,7 @@ body.workspace{--ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,s
 
 /* More compact statistics without scaling down click targets. */
 .workspace #workspace-ui>#viewport-1-winner-stats{width:500px!important}
-.workspace #workspace-ui>#viewport-1-winner-stats>:not(.window-handle):not(.sr-only):not(.info-popover){margin:12px 16px}
+.workspace #workspace-ui>#viewport-1-winner-stats>:not(.workspace-card-surface):not(.window-handle):not(.sr-only):not(.info-popover){margin:12px 16px}
 .workspace #viewport-1-winner-stats>.window-handle{min-height:44px}
 .workspace #viewport-1-winner-stats h2{font-size:13px}
 .workspace #viewport-1-winner-stats .periods button{font-size:10px;padding:6px 10px}
@@ -296,7 +296,7 @@ body.workspace{--ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,s
 .workspace #viewport-1-winner-stats .stats-footer button{font-size:10px}
 @media(max-width:600px){
  .workspace #workspace-ui>#viewport-1-winner-stats{width:calc(100vw - 96px)!important}
- .workspace #workspace-ui>#viewport-1-winner-stats>:not(.window-handle):not(.sr-only):not(.info-popover){margin:10px 12px}
+ .workspace #workspace-ui>#viewport-1-winner-stats>:not(.workspace-card-surface):not(.window-handle):not(.sr-only):not(.info-popover){margin:10px 12px}
  .workspace #viewport-1-winner-stats .stats-controls{grid-template-columns:1fr}
  .workspace #viewport-1-winner-stats .stats-summary>div{padding:0 6px}
  .workspace #viewport-1-winner-stats .stats-summary strong{font-size:16px}

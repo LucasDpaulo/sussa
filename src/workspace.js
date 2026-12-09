@@ -262,23 +262,35 @@ export function initWorkspace({state, save, toast}) {
   initPanelGlass();
   initContextHelp();
   initRoomMenu();
-  let unmountCard;
-  function cardVisible() {
-    return preferences.surfaceStyle === 'glass2' && !hero.hidden && !document.body.classList.contains('compact-mode');
-  }
-  async function syncPomodoroCard() {
-    if (cardVisible()) {
-      const { mountPomodoroCard } = await import('./vendor/liquid-glass-select.js');
-      if (!unmountCard && cardVisible()) unmountCard = mountPomodoroCard(hero);
-    } else if (unmountCard) {
-      unmountCard();
-      unmountCard = undefined;
+  const cardHosts = document.querySelectorAll('#workspace-ui > .floating-panel, #viewport-1-winner-nav, .top-group, dialog, #scene-bar');
+  const visibleCards = new Set();
+  const mountedCards = new Map();
+  const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
+  async function syncCards() {
+    const enabled = () => document.body.dataset.surfaceStyle === 'glass2' &&
+      !document.body.classList.contains('compact-mode') && !reducedTransparency.matches;
+    for (const [host, unmount] of mountedCards) {
+      if (enabled() && visibleCards.has(host)) continue;
+      unmount();
+      mountedCards.delete(host);
+    }
+    if (!enabled() || !visibleCards.size) return;
+    const { mountWorkspaceCard } = await import('./vendor/liquid-glass-select.js');
+    if (!enabled()) return;
+    for (const host of visibleCards) {
+      if (!mountedCards.has(host)) mountedCards.set(host, mountWorkspaceCard(host));
     }
   }
-  const cardObserver = new MutationObserver(syncPomodoroCard);
-  cardObserver.observe(document.body, {attributes:true, attributeFilter:['class', 'data-surface-style']});
-  cardObserver.observe(hero, {attributes:true, attributeFilter:['hidden']});
-  syncPomodoroCard();
+  const cardVisibility = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) visibleCards.add(entry.target);
+      else visibleCards.delete(entry.target);
+    }
+    syncCards();
+  });
+  cardHosts.forEach(host => cardVisibility.observe(host));
+  new MutationObserver(syncCards).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-surface-style']});
+  reducedTransparency.addEventListener('change', syncCards);
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
     if(config.open){closeConfig();config.querySelector('summary').focus();return;}
