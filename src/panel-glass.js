@@ -69,13 +69,15 @@ export function initPanelGlass() {
         filter.setAttribute('width', '100%');
         filter.setAttribute('height', '100%');
         filter.setAttribute('color-interpolation-filters', 'sRGB');
+        // No Pomodoro sobre vídeo, só a borda deve desviar o fundo.
+        const rimOnly = target.id === 'viewport-1-winner-hero';
         filter.innerHTML = `
           <feImage preserveAspectRatio="none" result="rim"/>
-          <feDisplacementMap in="SourceGraphic" in2="rim" scale="54" xChannelSelector="R" yChannelSelector="G" result="body"/>
-          <feDisplacementMap in="SourceGraphic" in2="rim" scale="80" xChannelSelector="R" yChannelSelector="G" result="edge"/>
+          ${rimOnly ? '' : '<feDisplacementMap in="SourceGraphic" in2="rim" scale="54" xChannelSelector="R" yChannelSelector="G" result="body"/>'}
+          <feDisplacementMap in="SourceGraphic" in2="rim" scale="${rimOnly ? 30 : 80}" xChannelSelector="R" yChannelSelector="G" result="edge"/>
           <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="lip"/>
           <feComposite in="edge" in2="lip" operator="in" result="edgeOnly"/>
-          <feComposite in="edgeOnly" in2="body" operator="over"/>`;
+          <feComposite in="edgeOnly" in2="${rimOnly ? 'SourceGraphic' : 'body'}" operator="over"/>`;
         defs.append(filter);
       }
       filter.firstElementChild.setAttribute('href', lensMap(width, height, radius));

@@ -262,6 +262,23 @@ export function initWorkspace({state, save, toast}) {
   initPanelGlass();
   initContextHelp();
   initRoomMenu();
+  let unmountCard;
+  function cardVisible() {
+    return preferences.surfaceStyle === 'glass2' && !hero.hidden && !document.body.classList.contains('compact-mode');
+  }
+  async function syncPomodoroCard() {
+    if (cardVisible()) {
+      const { mountPomodoroCard } = await import('./vendor/liquid-glass-select.js');
+      if (!unmountCard && cardVisible()) unmountCard = mountPomodoroCard(hero);
+    } else if (unmountCard) {
+      unmountCard();
+      unmountCard = undefined;
+    }
+  }
+  const cardObserver = new MutationObserver(syncPomodoroCard);
+  cardObserver.observe(document.body, {attributes:true, attributeFilter:['class', 'data-surface-style']});
+  cardObserver.observe(hero, {attributes:true, attributeFilter:['hidden']});
+  syncPomodoroCard();
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
     if(config.open){closeConfig();config.querySelector('summary').focus();return;}

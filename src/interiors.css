@@ -1,3 +1,11 @@
+@font-face {
+  font-family: Geist;
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* Detalhes internos compartilhados. A transparência externa fica em workspace.css. */
 .workspace{
   --detail-text:#f8faff;
@@ -526,7 +534,7 @@
 .workspace #timer-config .duration-settings > label:has(#cycle-glass-select:not([hidden])) {
   grid-template-columns: minmax(0, 1fr) min(236px, 60%);
 }
-#cycle-glass-select label {
+#cycle-glass-select [data-slot="select-label"] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -569,3 +577,63 @@
   cursor: pointer;
 }
 .workspace [data-glass-popup][data-glass-skip] [data-highlighted] {background: #ffffff1e}
+
+/* O vídeo é composto pelo navegador fora da textura usada pelo WebGL. */
+.workspace:has(#scene-youtube:not([hidden])) :is(#cycle-glass-select [data-glass-host], [data-glass-popup]) > canvas {
+  filter: opacity(.42);
+}
+.workspace:has(#scene-youtube:not([hidden])) [data-glass-popup] > [data-glass-card-shadow] {
+  backdrop-filter: blur(3px) saturate(1.5);
+}
+
+.workspace[data-surface-style=glass2] #workspace-ui > #viewport-1-winner-hero:has(.pomodoro-card-surface) {
+  border-radius: 28px !important;
+  isolation: isolate;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.workspace #workspace-ui > #viewport-1-winner-hero > .pomodoro-card-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  margin: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.pomodoro-card {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.pomodoro-card:not([data-glass-ready]) {
+  background: rgb(40 40 40 / 14%);
+  backdrop-filter: blur(3px) saturate(1.5);
+}
+.workspace:has(#scene-youtube:not([hidden])) .pomodoro-card-surface {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+  backdrop-filter: blur(3px) saturate(1.5) var(--panel-refraction, brightness(1));
+}
+.workspace:has(#scene-youtube:not([hidden])) .pomodoro-card > canvas {
+  filter: opacity(.20);
+}
+
+.workspace[data-surface-style=glass2]:not(.compact-mode) #workspace-ui > #viewport-1-winner-hero {
+  --ui-font: Geist, system-ui, sans-serif;
+  font-family: var(--ui-font);
+  text-shadow: none;
+}
+.workspace[data-surface-style=glass2]:not(.compact-mode) #viewport-1-winner-hero #clock {
+  font: 300 44px/1 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+  text-shadow: none;
+}
+.workspace[data-surface-style=glass2]:not(.compact-mode) #workspace-ui > #viewport-1-winner-hero > .window-handle {
+  font: 600 13px/1.3 var(--ui-font);
+}
+.workspace[data-surface-style=glass2]:not(.compact-mode) #viewport-1-winner-hero :is(.mode-tabs button, #toggle-timer) {
+  font: 600 12px/1.3 var(--ui-font);
+  text-shadow: none;
+}

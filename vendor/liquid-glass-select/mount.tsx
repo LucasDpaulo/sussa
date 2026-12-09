@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { GlassCard } from './glass-card';
 import { GlassSelect } from './glass-select';
 
 export function mountCycleSelect(host: HTMLElement, select: HTMLSelectElement) {
@@ -34,5 +35,18 @@ export function mountCycleSelect(host: HTMLElement, select: HTMLSelectElement) {
     select.removeEventListener('change', sync);
     form?.removeEventListener('settings:open', sync);
     root.unmount();
+  };
+}
+
+export function mountPomodoroCard(panel: HTMLElement) {
+  const host = document.createElement('div');
+  host.className = 'pomodoro-card-surface';
+  host.setAttribute('aria-hidden', 'true');
+  panel.prepend(host);
+  const root = createRoot(host);
+  root.render(<GlassCard className="pomodoro-card" tint={0.14} />);
+  return () => {
+    root.unmount();
+    host.remove();
   };
 }
