@@ -260,8 +260,8 @@ function enhanceSelect(select) {
       const button = event.target.closest('[data-glass-host]');
       if (!button || event.pointerType === 'touch') return;
       const rect = button.getBoundingClientRect();
-      button.style.setProperty('--rim-x', (event.clientX - rect.left) + 'px');
-      button.style.setProperty('--rim-y', (event.clientY - rect.top) + 'px');
+      button.style.setProperty('--rim-x', 100 * (event.clientX - rect.left) / rect.width + '%');
+      button.style.setProperty('--rim-y', 100 * (event.clientY - rect.top) / rect.height + '%');
     });
     host.hidden = true;
     trigger.after(host);

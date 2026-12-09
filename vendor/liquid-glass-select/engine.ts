@@ -176,6 +176,7 @@ export type GlassLens = {
     frostEdge?: number
   }
   /** Rim light leans towards the cursor. */
+  hoverRim?: boolean
   cursorLight: boolean
   /**
    * Light let into the glass at one point (a press): centre relative to the body's centre and
@@ -915,7 +916,7 @@ uniform vec4 uBlob;
 uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
 uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
 uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
-uniform float uLightMix, uEdgeClear;
+uniform float uLightMix, uEdgeClear, uHoverRim;
 uniform vec3 uSurface, uColor, uBorder;
 uniform float uBorderWidth, uBorderAlpha;
 // An outline (GlassLens.outline): its colour and opacity, and its width.
@@ -1594,6 +1595,10 @@ void main() {
   }
   // ...and the line of a blob with its own glass, in its own shade.
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
+  // Light only pixels on the animated silhouette, including its rounded ends.
+  float rimFacing = dot(normalize(local + vec2(0.0001)), uLightDir);
+  float rim = smoothstep(-1.6 * uCssPx - aa, -1.6 * uCssPx + aa, dist);
+  glass = mix(glass, vec3(1.0), rim * smoothstep(-0.25, 0.8, rimFacing) * uHoverRim);
   vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
@@ -2651,6 +2656,7 @@ function createEngine(): GlassEngine | null {
     const { aim, mix: lightMix } = aimOf(m)
     set('uLightDir', Math.cos(aim), Math.sin(aim))
     set('uLightMix', lightMix)
+    set('uHoverRim', m.hoverRim ? lightMix : 0)
     const glow = m.glow ?? flashOf(v)
     set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0))
     set('uGlowHalo', glow?.halo ? (glow.halo.around === 'blob' && blob ? 2 : 1) : 0, clamp(glow?.halo?.amount ?? 0))

@@ -716,7 +716,6 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             r: lerp(lerp(reach, Math.min(reach, a.height * sc * MORPH.closeGlowReach), home), Math.max(reach, 2 * tune.cover * Math.hypot(blob?.hx ?? 0, blob?.hy ?? 0)), wide),
             amount: Math.max(0, glow.x) * tune.amount * (glowList && !carried ? smooth(Math.min(tune.selectLeave, 0.99), 1, t) : 1),
             blob: glowWide || glowList ? 1 : 0,
-            spill: tune.halo,
           }
         : undefined
     // Follow the moving glass even after the initial pointer flash has faded.
@@ -728,7 +727,6 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           r: Math.max(pressLight?.r ?? 0, Math.hypot(blob.hx, blob.hy, blob.y) * 1.5),
           amount: (pressLight?.amount ?? 0) + 1.6 * flow,
           blob: Math.max(pressLight?.blob ?? 0, flow),
-          spill: pressLight?.spill ?? 0,
         }
       : pressLight
     // Borders, read here with the rest: after this, a frame only writes.
@@ -866,9 +864,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       outline: { color: [0, 0, 0], alpha: lightTone ? 0 : 0.17, width: 0.1 },
       surface,
       edgeClear: 0.2,
+      hoverRim: hovered && card < 0.5,
       cursorLight: card < 0.5,
-      // The light may spill past the surface's edge, never past the control's.
-      glow: s.lit && (s.blob && !s.parted && s.lit.blob ? { ...s.lit, halo: { around: 'blob' as const, amount: s.out * s.lit.spill } } : s.lit),
+      // Keep the click light inside the animated glass silhouette.
+      glow: s.lit,
       refraction: {
         paint: (back) => {
           const fill = rgbCss(surface)
@@ -1532,7 +1531,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
                 blob: undefined,
                 // The same light, seen from the surface's own centre.
                 // (A light kept to the control never reaches it.)
-                glow: s.lit && s.lit.blob ? { ...s.lit, x: s.lit.x - s.blob.x, y: s.lit.y - s.blob.y, halo: { around: 'body' as const, amount: s.out * s.lit.spill } } : undefined,
+                glow: s.lit && s.lit.blob ? { ...s.lit, x: s.lit.x - s.blob.x, y: s.lit.y - s.blob.y } : undefined,
                 // Where this lens is on screen: the engine's light of a press (LIGHT) is measured from here.
                 screenX: s.body.cx + s.blob.x,
                 screenY: s.body.cy + s.blob.y,

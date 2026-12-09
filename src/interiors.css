@@ -552,6 +552,7 @@
   background: #ffffff15;
   font-size: 13px;
 }
+.workspace #cycle-glass-select [data-glass-host]:active {transform: none}
 #cycle-glass-select [data-glass-host] > svg {width: 16px; height: 16px; opacity: .6}
 .workspace [data-glass-popup][data-glass-skip] {
   border-radius: 24px;
@@ -596,14 +597,14 @@
   pointer-events: none;
 }
 @media (any-hover: hover) {
-  .workspace:not(:has([data-glass-popup][data-ending-style])) #cycle-glass-select [data-glass-host]:hover:not(:active)::after {
+  .workspace:not(:has([data-glass-popup][data-ending-style])) #cycle-glass-select [data-glass-host]:not([data-glass-ready]):hover:not(:active)::after {
     content: '';
     position: absolute;
     inset: 0;
     padding: 1.5px;
     z-index: 1;
     border-radius: inherit;
-    background: radial-gradient(ellipse 52px 30px at var(--rim-x, -60px) var(--rim-y, 0px), white 25%, transparent 100%);
+    background: radial-gradient(ellipse 76% 140% at var(--rim-x, -100%) var(--rim-y, 50%), white 30%, transparent 100%);
     mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
     mask-composite: exclude;
     pointer-events: none;
