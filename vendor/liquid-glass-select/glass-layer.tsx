@@ -195,6 +195,7 @@ export type GlassLayerProps = {
    * with CSS `translate` and `scale`, content included. Default `true`; `false` keeps the glass in
    * its place. Glass that does not swell (`swell={false}`) is never pulled.
    */
+  swellAmount?: number
   pull?: boolean
   /**
    * Shade the glass as if it were this tall, in px (default: its own height). Glass that grows
@@ -513,6 +514,7 @@ export function GlassLayer({
   trigger,
   disabled = false,
   swell = true,
+  swellAmount = 1,
   pulse,
   pulseHold,
   pull = true,
@@ -715,7 +717,7 @@ export function GlassLayer({
         // A pulse swells the glass as a press does, on top of the hover.
         // (A pointer that holds the glass to pull it keeps it pressed outside it too.)
         const down = pressed || (swell && view.held === true) || greeting
-        const target = down ? Math.min(PRESS_SCALE, maxScale()) : hov ? Math.min(HOVER_SCALE, maxScale()) : 1
+        const target = down ? Math.min(1 + (PRESS_SCALE - 1) * swellAmount, maxScale()) : hov ? Math.min(1 + (HOVER_SCALE - 1) * swellAmount, maxScale()) : 1
         const a = stepSpring(press, down ? 1 : 0, SPRINGS.press, dt)
         const b = stepSpring(growX, hov, SPRINGS.hoverX, dt)
         const c = stepSpring(growY, hov, SPRINGS.hoverY, dt)
@@ -835,8 +837,8 @@ export function GlassLayer({
         // The host itself is scaled; the glass inside the canvas is divided by that scale.
         const p = clamp(press.x, -0.12, 1.15)
         const s = Math.max(0.5, scale.x)
-        const k = lerp(1, Math.min(PRESS_SCALE, maxScale()), p) / s
-        const grow = (h * HOVER_GROW) / s
+        const k = lerp(1, Math.min(1 + (PRESS_SCALE - 1) * swellAmount, maxScale()), p) / s
+        const grow = (h * HOVER_GROW * swellAmount) / s
         const row = buds.length > 0
         const t = hasDroplet ? clamp(drop.x, 0, row ? 1.2 : 1.06) : 0
         const pull = row ? budPull * t : h * (1 + DROPLET_GAP) * t
@@ -1295,7 +1297,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
+  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, swellAmount, pull])
 
   return (
     <>

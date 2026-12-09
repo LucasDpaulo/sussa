@@ -577,17 +577,44 @@
   border-radius: 16px;
   cursor: pointer;
 }
-.workspace [data-glass-popup][data-glass-skip] [data-highlighted] {background: #ffffff1e}
+.workspace [data-glass-popup] [role=option][data-glass-host] {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.workspace [data-glass-popup] [role=option]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgb(255 255 255 / 15%);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+  pointer-events: none;
+}
+.workspace [data-glass-popup] [role=option]:is(:hover, :focus-visible, :active, [data-highlighted])::before {
+  opacity: 1;
+}
+.workspace [data-glass-popup] [role=option] + [role=option] {
+  margin-top: 3px;
+}
+.workspace [data-glass-popup] [role=option] > canvas {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+.workspace [data-glass-popup] [role=option]:is(:hover, :focus-visible, :active, [data-highlighted]) > canvas {
+  opacity: .12;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace [data-glass-popup] [role=option]:not([data-glass-ready], [data-disabled]):hover {
+    transform: translateY(-1px);
+  }
+  .workspace [data-glass-popup] [role=option]:not([data-glass-ready], [data-disabled]):active {
+    transform: scale(.99);
+  }
+}
 
-/* As duas partes do vidro têm a mesma transparência durante toda a animação. */
-.workspace #cycle-glass-select [data-glass-host] > canvas,
-.workspace [data-glass-popup][data-glass-skip] > canvas {
-  filter: opacity(.44);
-}
-/* Em repouso a lente do botão continua visível e acompanha o ponteiro. */
-.workspace:not(:has([data-glass-popup][data-ending-style])) #cycle-glass-select [data-glass-host][aria-expanded=false]:not(:active) > canvas {
-  filter: opacity(.24);
-}
 .workspace:not(:has([data-glass-popup][data-ending-style])) #cycle-glass-select [data-glass-host][aria-expanded=false]:not(:active)::before {
   content: '';
   position: absolute;

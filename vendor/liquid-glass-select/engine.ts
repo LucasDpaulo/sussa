@@ -176,6 +176,7 @@ export type GlassLens = {
     frostEdge?: number
   }
   /** Rim light leans towards the cursor. */
+  fillOpacity?: number
   hoverRim?: boolean
   cursorLight: boolean
   /**
@@ -916,7 +917,7 @@ uniform vec4 uBlob;
 uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
 uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
 uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
-uniform float uLightMix, uEdgeClear, uHoverRim;
+uniform float uLightMix, uEdgeClear, uHoverRim, uFillOpacity;
 uniform vec3 uSurface, uColor, uBorder;
 uniform float uBorderWidth, uBorderAlpha;
 // An outline (GlassLens.outline): its colour and opacity, and its width.
@@ -1282,7 +1283,8 @@ void main() {
 
   // Outside the glass the shadow (and the halo) is the whole pixel: about half of every canvas
   // stops here, before the bevel, the bend and the light are worked out.
-  float aa = max(fwidth(dist), 1e-4);
+  float aa = max(fwidth(dist) * (uFillOpacity < 1.0 ? 0.5 : 1.0), 1e-4);
+  outsideCol *= uFillOpacity;
   float mask = 1.0 - smoothstep(-aa, aa, dist);
   // Past the line, the neighbour's own canvas draws the body: here only this glass's share of the
   // shadow the two cast together. Along the line the two canvases cross-fade over a few px: the
@@ -1599,7 +1601,8 @@ void main() {
   float rimFacing = dot(normalize(local + vec2(0.0001)), uLightDir);
   float rim = smoothstep(-1.6 * uCssPx - aa, -1.6 * uCssPx + aa, dist);
   glass = mix(glass, vec3(1.0), rim * smoothstep(-0.25, 0.8, rimFacing) * uHoverRim);
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
+  float surfaceAlpha = mix(uFillOpacity, 1.0, smoothstep(-lineWidth - aa, -lineWidth + aa, dist));
+  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0) * surfaceAlpha, mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
   outColor = fg + col * (1.0 - fg.a);
@@ -2656,6 +2659,7 @@ function createEngine(): GlassEngine | null {
     const { aim, mix: lightMix } = aimOf(m)
     set('uLightDir', Math.cos(aim), Math.sin(aim))
     set('uLightMix', lightMix)
+    set('uFillOpacity', clamp(m.fillOpacity ?? 1))
     set('uHoverRim', m.hoverRim ? lightMix : 0)
     const glow = m.glow ?? flashOf(v)
     set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0))

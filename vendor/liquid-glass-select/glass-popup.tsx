@@ -69,7 +69,7 @@ const DESIGN_HEIGHT = 120
 const CARD = { tint: 0.14, darkTint: 0.14, dark: [0.86, 0.89, 0.92] as Rgb, blur: 3, frostMix: 1, frostEdge: 1, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
-const MOVING_RIM = { alpha: 1, width: 1.55 }
+const MOVING_RIM = { alpha: 0.76, width: 1.1 }
 const LINE = { alpha: 0, darkAlpha: 0.45, width: 0.95 }
 /**
  * The same glass as a GlassCard's props, for a card that belongs to a surface and lies beside it
@@ -858,8 +858,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
       tune: { bendCurve: lerp(CARD.bendCurve, 2, s.flow), bendDepth: lerp(CARD.bendDepth, 2.6, s.flow), saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
-      border: s.blob || !lightTone ? [1, 1, 1] : [0, 0, 0],
-      borderAlpha: s.blob ? MOVING_RIM.alpha : lightTone ? LINE.alpha : LINE.darkAlpha,
+      fillOpacity: s.c || pressed ? 0.44 : 0.24,
+      border: [1, 1, 1],
+      borderAlpha: s.blob ? MOVING_RIM.alpha : 0.52,
       borderWidth: s.blob ? MOVING_RIM.width : LINE.width,
       outline: { color: [0, 0, 0], alpha: lightTone ? 0 : 0.17, width: 0.1 },
       surface,

@@ -13,6 +13,7 @@
 import { Select, SelectContent, SelectItem, SelectLabel, SelectList, SelectTrigger, SelectValue } from '@ui-sdk/react/select'
 import type { CSSProperties, ReactNode } from 'react'
 
+import { GlassLayer } from './glass-layer'
 import type { GlassTempo } from './engine'
 import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from './glass-popup'
 
@@ -69,12 +70,14 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
         <SelectList className="max-h-72 overflow-y-auto rounded-[18px] outline-none">
           {options.map((o, i) => (
             <SelectItem
+              data-glass-host=""
               key={o.value}
               value={o.value}
               disabled={o.disabled}
               style={{ '--glass-i': i } as CSSProperties}
-              className="relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12"
+              className="relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[selected]:font-semibold"
             >
+              <GlassLayer tint={0.14} swellAmount={0.22} pull={false} optics={{ shadow: 0 }} disabled={o.disabled} />
               {o.label}
             </SelectItem>
           ))}
