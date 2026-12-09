@@ -27,14 +27,16 @@ export type GlassSelectProps = {
   onValueChange?: (value: string | null) => void
   placeholder?: string
   disabled?: boolean
+  container?: HTMLElement
+  popupId?: string
   name?: string
   /** `quick`: it opens in 250 ms and shuts in 200 (Emil Kowalski's timings for a list that opens), the same motion played faster. Default: the page's tempo (`setGlassTempo`), else `default`, the time it was made with. */
   tempo?: GlassTempo
   className?: string
 }
 
-export function GlassSelect({ label, options, value, defaultValue, onValueChange, placeholder, disabled, name, tempo, className = '' }: GlassSelectProps) {
-  const popup = useGlassPopup({ matchWidth: true, tempo })
+export function GlassSelect({ label, options, value, defaultValue, onValueChange, placeholder, disabled, name, popupId, container, tempo, className = '' }: GlassSelectProps) {
+  const popup = useGlassPopup({ tempo })
   const controlled = value !== undefined ? { value } : {}
   const initial = defaultValue !== undefined ? { defaultValue } : {}
 
@@ -62,7 +64,9 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       </div>
       <SelectContent
         data-glass-popup=""
+        data-settings-select={popupId}
         data-glass-skip=""
+        container={container}
         sideOffset={12}
         className="rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
       >

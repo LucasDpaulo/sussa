@@ -253,35 +253,34 @@ function enhanceSelect(select) {
   document.addEventListener('click',event=>{if(event.target.closest('.close-button,[data-panel]'))close();},true);
   new MutationObserver(()=>{if(document.body.classList.contains('focus-hidden'))close();}).observe(document.body,{attributes:true,attributeFilter:['class']});
   sync();
-  if (select.id === 'cycle-mode') {
-    const host = document.createElement('div');
-    host.id = 'cycle-glass-select';
-    host.addEventListener('pointermove', event => {
-      const button = event.target.closest('[data-glass-host]');
-      if (!button || event.pointerType === 'touch') return;
-      const rect = button.getBoundingClientRect();
-      button.style.setProperty('--rim-x', 100 * (event.clientX - rect.left) / rect.width + '%');
-      button.style.setProperty('--rim-y', 100 * (event.clientY - rect.top) / rect.height + '%');
-    });
-    host.hidden = true;
-    trigger.after(host);
-    let unmount;
-    async function syncStyle() {
-      if (document.body.dataset.surfaceStyle === 'glass2') {
-        const { mountCycleSelect } = await import('./vendor/liquid-glass-select.js');
-        if (unmount || document.body.dataset.surfaceStyle !== 'glass2') return;
-        close();
-        trigger.hidden = true;
-        host.hidden = false;
-        unmount = mountCycleSelect(host, select);
-      } else if (unmount) {
-        unmount();
-        unmount = undefined;
-        host.hidden = true;
-        trigger.hidden = false;
-      }
+  const host = document.createElement('div');
+  host.id = ({ 'cycle-mode': 'cycle-glass-select', 'alarm-sound': 'sound-glass-select' })[select.id] || select.id + '-glass-select';
+  host.className = 'glass-select-control';
+  host.addEventListener('pointermove', event => {
+    const button = event.target.closest('[data-glass-host]');
+    if (!button || event.pointerType === 'touch') return;
+    const rect = button.getBoundingClientRect();
+    button.style.setProperty('--rim-x', 100 * (event.clientX - rect.left) / rect.width + '%');
+    button.style.setProperty('--rim-y', 100 * (event.clientY - rect.top) / rect.height + '%');
+  });
+  host.hidden = true;
+  trigger.after(host);
+  let unmount;
+  async function syncStyle() {
+    if (document.body.dataset.surfaceStyle === 'glass2') {
+      const { mountGlassSelect } = await import('./vendor/liquid-glass-select.js');
+      if (unmount || document.body.dataset.surfaceStyle !== 'glass2') return;
+      close();
+      trigger.hidden = true;
+      host.hidden = false;
+      unmount = mountGlassSelect(host, select, accessibleName);
+    } else if (unmount) {
+      unmount();
+      unmount = undefined;
+      host.hidden = true;
+      trigger.hidden = false;
     }
-    new MutationObserver(syncStyle).observe(document.body, { attributes: true, attributeFilter: ['data-surface-style'] });
-    syncStyle();
   }
+  new MutationObserver(syncStyle).observe(document.body, { attributes: true, attributeFilter: ['data-surface-style'] });
+  syncStyle();
 }
