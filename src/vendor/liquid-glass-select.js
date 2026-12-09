@@ -705,7 +705,12 @@ void main() {
   }
   // ...and the line of a blob with its own glass, in its own shade.
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
+  // The Electron scene can contain external video that the DOM snapshot cannot sample.
+  // Transmit the live scene through the interior while keeping the optical rim and press light.
+  float rimCoverage = 1.0 - smoothstep(0.0, 3.0 * uCssPx, max(-dist, 0.0));
+  float materialAlpha = clamp(0.16 + 0.55 * rimCoverage + 0.20 * white, 0.0, 1.0);
+  vec3 lensColor = mix(clamp(glass, 0.0, 1.0), vec3(0.96), 0.12 + 0.20 * clamp(glowHere, 0.0, 1.0));
+  vec4 col = mix(outsideCol, vec4(lensColor * materialAlpha, materialAlpha), mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
   outColor = fg + col * (1.0 - fg.a);
