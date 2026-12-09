@@ -66,7 +66,7 @@ import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 const DESIGN_HEIGHT = 120
 /** The control is GlassButton's glass: its tint, no frost, its light and shadow. */
 // Optical defaults of GlassCard, applied to the Select's existing animated surface.
-const CARD = { tint: 0.85, darkTint: 0.62, dark: [40/255, 40/255, 40/255] as Rgb, blur: 3, frostMix: 1, frostEdge: 1, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
+const CARD = { tint: 0.85, darkTint: 0.24, dark: [0.86, 0.89, 0.92] as Rgb, blur: 3, frostMix: 1, frostEdge: 1, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
 const LINE = { alpha: 0, darkAlpha: 0.45, width: 0.95 }
@@ -840,7 +840,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       blob: s.blob,
       bevel: DESIGN_HEIGHT * 0.42,
       // The engine scales the shadow with `strength`, so both leave together as the card arrives.
-      shadow: 0.12 * lerp(0.55, 1, s.t),
+      shadow: s.c ? 0 : 0.12 * lerp(0.55, 1, s.t),
       shadowSoftness: 34 * lerp(0.6, 1, s.t),
       shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
@@ -988,7 +988,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     surface = [s[0], s[1], s[2]]
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
     tint = light ? [1, 1, 1] : CARD.dark
-    cover = light ? CARD.tint : 0.14
+    cover = light ? CARD.tint : CARD.darkTint
     cardCover = light ? CARD.tint : CARD.darkTint
     cardTint = light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
@@ -1502,7 +1502,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             `${(by - s.blob.hy - c.top - s.edge.top).toFixed(1)}px ${(c.right - bx - s.blob.hx - s.edge.left).toFixed(1)}px ${(c.bottom - by - s.blob.hy - s.edge.top).toFixed(1)}px ${(bx - s.blob.hx - c.left - s.edge.left).toFixed(1)}px`,
           )
           write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
-          write(cardShadow, 'opacity', s.out.toFixed(3))
+          write(cardShadow, 'opacity', s.parted ? s.out.toFixed(3) : '0')
         }
         // Parted, this canvas (above the control) draws the card alone: a control thrown past its
         // own box by the jolt must not show up here, on top of its glass.

@@ -256,6 +256,13 @@ function enhanceSelect(select) {
   if (select.id === 'cycle-mode') {
     const host = document.createElement('div');
     host.id = 'cycle-glass-select';
+    host.addEventListener('pointermove', event => {
+      const button = event.target.closest('[data-glass-host]');
+      if (!button || event.pointerType === 'touch') return;
+      const rect = button.getBoundingClientRect();
+      button.style.setProperty('--rim-x', (event.clientX - rect.left) + 'px');
+      button.style.setProperty('--rim-y', (event.clientY - rect.top) + 'px');
+    });
     host.hidden = true;
     trigger.after(host);
     let unmount;
