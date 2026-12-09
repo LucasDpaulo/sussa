@@ -38,8 +38,25 @@ export function initWorkspace({state, save, toast}) {
   hero.append(timerBody);
   // Preserve the existing timer and room handlers while moving their controls.
   const roomActions = document.createElement('div'); roomActions.hidden = true; roomActions.append(...roomButtons); document.body.append(roomActions);
-  settingsForm.addEventListener('submit', () => { config.open = false; clampPanel(hero); wake(); });
+  const configTrigger = config.querySelector('summary');
+  let configClosing = false;
+  function closeConfig() {
+    if (document.body.dataset.surfaceStyle !== 'glass2') { config.open = false; return; }
+    configClosing = true;
+    transitionSurface(settingsForm, false, () => { config.open = false; configClosing = false; }, configTrigger);
+  }
+  configTrigger.addEventListener('click', event => {
+    if (config.open && document.body.dataset.surfaceStyle === 'glass2') {
+      event.preventDefault();
+      if (configClosing) {
+        configClosing = false;
+        transitionSurface(settingsForm, true, undefined, configTrigger);
+      } else closeConfig();
+    }
+  });
+  settingsForm.addEventListener('submit', () => { closeConfig(); clampPanel(hero); wake(); });
   config.addEventListener('toggle', () => {
+    if(config.open && document.body.dataset.surfaceStyle === 'glass2') transitionSurface(settingsForm, true, undefined, configTrigger);
     if(config.open){for(const [mode,value] of Object.entries(state.durations))settingsForm.elements[mode].value=value;settingsForm.dispatchEvent(new Event('settings:open'));}
     clampPanel(hero); wake();
   });
@@ -140,7 +157,7 @@ export function initWorkspace({state, save, toast}) {
     if(open){panel.style.zIndex=(z+=2);const saved=preferences.positions[name];const position=saved?{x:saved.x*innerWidth,y:saved.y*innerHeight}:defaultPosition(name,panel);setPosition(panel,position.x,position.y);}
     preferences.open=[...panelMap].filter(([,p])=>p.dataset.open==='true').map(([id])=>id);save();wake();
     if(!open && panel.contains(document.activeElement))button.focus({preventScroll:true});
-    if(animate)transitionSurface(panel,open,()=>{panel.hidden=!open;positionGrip(panel);});else panel.hidden=!open;
+    if(animate)transitionSurface(panel,open,()=>{panel.hidden=!open;positionGrip(panel);},button);else panel.hidden=!open;
     positionGrip(panel);
   }
   const initiallyOpen=new Set(preferences.open);
@@ -247,7 +264,7 @@ export function initWorkspace({state, save, toast}) {
   initRoomMenu();
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
-    if(config.open){config.open=false;config.querySelector('summary').focus();return;}
+    if(config.open){closeConfig();config.querySelector('summary').focus();return;}
     const top=[...panelMap].filter(([,p])=>p.dataset.open==='true').sort((a,b)=>Number(b[1].style.zIndex)-Number(a[1].style.zIndex))[0];
     if(top){e.preventDefault();setOpen(top[0],false);}
   });

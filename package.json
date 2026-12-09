@@ -12,15 +12,21 @@
     "pack:linux": "electron-builder --linux AppImage deb --publish never",
     "pack:windows": "electron-builder --win nsis --publish never",
     "test:desktop": "node scripts/desktop-smoke.mjs",
-    "test:youtube": "node scripts/youtube-smoke.mjs"
+    "test:youtube": "node scripts/youtube-smoke.mjs",
+    "build:glass-select": "esbuild vendor/liquid-glass-select/mount.tsx --bundle --format=esm --jsx=automatic --minify --outfile=src/vendor/liquid-glass-select.js"
   },
   "main": "desktop/bootstrap.cjs",
   "description": "Pomodoro local para estudos e trabalho",
   "desktopName": "sussa.desktop",
   "author": "LucasDpaulo",
   "devDependencies": {
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "electron": "45.3.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "build": {
     "appId": "io.github.lucasdpaulo.sussa",
@@ -46,7 +52,12 @@
       "artifactName": "sussa-${version}-${arch}.${ext}"
     },
     "linux": {
-      "extraResources": [{ "from": "artifacts/x11-taskbar", "to": "x11-taskbar" }],
+      "extraResources": [
+        {
+          "from": "artifacts/x11-taskbar",
+          "to": "x11-taskbar"
+        }
+      ],
       "icon": "build/icons",
       "category": "Office",
       "executableName": "sussa",

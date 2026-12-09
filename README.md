@@ -120,7 +120,7 @@ Disponível no aplicativo desktop. No Linux, o Sussa inicia com `--ozone-platfor
 
 ## Modo na barra (desktop)
 
-Clique em **⇲** no canto superior direito ou use **Ctrl+M**. A janela se esconde e a barra do sistema passa a mostrar o tempo restante, contando a cada segundo, com uma linha de progresso embaixo: laranja no foco, verde na pausa, e o tempo fica apagado quando pausado. No Windows, a bandeja só tem espaço para os minutos.
+Clique em **⇲** no canto superior direito ou use **Ctrl+M**. A janela se esconde e a barra do sistema passa a mostrar o tempo restante, contando a cada segundo, com uma linha de progresso embaixo: laranja no foco, verde na pausa, e o tempo fica apagado quando pausado. No Windows, o ícone mostra minutos e segundos (por exemplo, **49:41**). Quando resta uma hora ou mais, as horas aparecem em uma linha acima.
 
 **Windows — contador fora da seta:** entre no modo barra, abra a seta de ícones ocultos e arraste o contador para perto do relógio. Também pode ativar o Sussa em **Configurações → Personalização → Barra de tarefas**, na seção de ícones da bandeja/área de notificação. O menu do contador tem **Mostrar contador ao lado do relógio…**, com um atalho para essas configurações. O Windows controla a visibilidade; o aplicativo não pode forçá-la. A identificação do ícone permanece estável entre atualizações instaladas no mesmo caminho.
 

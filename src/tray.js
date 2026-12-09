@@ -11,8 +11,8 @@ const hour = date => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute:
 
 // No Linux o Electron entrega o ícone como arquivo, e a extensão de bandeja do Ubuntu mostra imagens
 // largas (largura ≥ 1,5 × altura) no tamanho real: cabe o tempo inteiro, como um relógio.
-// No Windows a bandeja é um quadrado de 16 px, então só os minutos cabem legíveis.
-export async function drawTrayIcon({ text, clock: time, progress, mode, running, wide }) {
+// Na bandeja quadrada, as horas ganham uma linha própria.
+export async function drawTrayIcon({ clock: time, progress, mode, running, wide }) {
   const fill = Math.max(0, Math.min(1, progress)), accent = mode === 'focus' ? '#f2b47c' : '#8fd8aa';
   let canvas, c;
   if (wide) {
@@ -27,12 +27,19 @@ export async function drawTrayIcon({ text, clock: time, progress, mode, running,
     c.fillText(time, width / 2, 9.5);
   } else {
     canvas = new OffscreenCanvas(32, 32); c = canvas.getContext('2d');
+    c.fillStyle = '#202020'; c.fillRect(0, 0, 32, 32);
     c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(2, 28, 28, 4);
     c.fillStyle = accent; c.fillRect(2, 28, 28 * fill, 4);
     c.fillStyle = running ? '#ffffff' : 'rgba(255,255,255,.55)';
-    c.font = `800 ${text.length > 2 ? 17 : 25}px system-ui, sans-serif`;
+    const parts = time.replace('✓ ', '').split(':');
+    const hours = parts.length === 3 ? parts.shift() : null;
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(text, 16, 14.5, 31);
+    if (hours) {
+      c.font = '700 12px system-ui, sans-serif';
+      c.fillText(`${hours}h`, 16, 6, 32);
+    }
+    c.font = '800 18px system-ui, sans-serif';
+    c.fillText(parts.join(':'), 16, hours ? 20 : 14, 32);
   }
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   return new Uint8Array(await blob.arrayBuffer());
@@ -66,8 +73,8 @@ export function initTray({ state, toggleTimer, isMuted, toggleMute, setMasterVol
     if (!active) return;
     if (sending) { pending = true; return; }
     const view = trayView(state);
-    // Redesenha só quando muda o que aparece: o tempo (a cada segundo no Linux) ou um passo da linha de progresso.
-    const iconKey = [wide ? view.clock : view.text, Math.round(view.progress * 28), state.mode, state.running].join('|');
+    // Redesenha só quando muda o que aparece: o tempo ou um passo da linha de progresso.
+    const iconKey = [view.clock, Math.round(view.progress * 28), state.mode, state.running].join('|');
     const menu = { title: view.title, detail: view.detail, action: view.action, volume: state.volumes.master, muted: isMuted(), videoVolume: state.workspace.backgroundVolume, videoActive: state.workspace.scene === 'youtube' };
     const menuKey = JSON.stringify(menu);
     if (iconKey === lastIcon && menuKey === lastMenu) return;

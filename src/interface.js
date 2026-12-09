@@ -1,14 +1,27 @@
 // Small, cancellable transitions; reduced motion also applies to JS animations.
 const transitions = new WeakMap();
-export function transitionSurface(element, open, done = () => {}) {
+export function transitionSurface(element, open, done = () => {}, trigger) {
   const previous = transitions.get(element);
   const from = previous ? { opacity: getComputedStyle(element).opacity, transform: getComputedStyle(element).transform } : null;
   previous?.cancel();
+  const liquid = trigger && document.body.dataset.surfaceStyle === 'glass2';
   const resting = { opacity: 1, transform: 'translateY(0) scale(1)' };
   const collapsed = { opacity: 0, transform: 'translateY(6px) scale(.975)' };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { transitions.delete(element); done(); return; }
+  let duration = open ? 220 : 160;
+  if (liquid) {
+    const source = trigger.getBoundingClientRect();
+    const target = element.getBoundingClientRect();
+    if (source.width && target.width && target.height) {
+      const x = source.left + source.width / 2 - target.left - target.width / 2;
+      const y = source.top + source.height / 2 - target.top - target.height / 2;
+      collapsed.transform = `translate(${x}px, ${y}px) scale(${source.width / target.width}, ${source.height / target.height})`;
+      resting.transformOrigin = collapsed.transformOrigin = 'center';
+      duration = open ? 390 : 250;
+    }
+  }
   const animation = element.animate([from || (open ? collapsed : resting), open ? resting : collapsed], {
-    duration: open ? 220 : 160, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: 'both'
+    duration, easing: open ? 'cubic-bezier(.2,.8,.2,1)' : 'cubic-bezier(.4,0,1,1)', fill: 'both'
   });
   transitions.set(element, animation);
   const finish = () => {
@@ -18,7 +31,7 @@ export function transitionSurface(element, open, done = () => {}) {
   animation.finished.then(finish).catch(() => {});
   // Com a janela coberta ou escondida, o navegador pode parar de desenhar e a animação não termina;
   // o estado final (fechar o diálogo, por exemplo) não pode depender disso.
-  setTimeout(finish, (open ? 220 : 160) + 150);
+  setTimeout(finish, duration + 150);
 }
 
 export function initDialogs() {
@@ -132,6 +145,23 @@ export function initRoomMenu() {
   document.querySelectorAll('select').forEach(enhanceSelect);
 }
 
+// Desenha a borda da gota no espaço final do menu, inclusive quando ele abre para cima.
+function menuContour(width, height, origin, startWidth, above, progress, neck) {
+  const depth = 2 + (height - 2) * progress;
+  const left = Math.max(0, origin - startWidth / 2) * (1 - progress);
+  const right = width - Math.max(0, width - origin - startWidth / 2) * (1 - progress);
+  const radius = Math.min(14, depth / 3, (right - left) / 4);
+  const inset = Math.min((right - left) * .18, 28) * neck;
+  const y = distance => above ? height - distance : distance;
+  return `path("M ${left + radius} ${y(0)} H ${right - radius}
+    Q ${right} ${y(0)} ${right} ${y(radius)}
+    C ${right - inset} ${y(depth * .2)} ${right} ${y(depth * .38)} ${right} ${y(depth - radius)}
+    Q ${right} ${y(depth)} ${right - radius} ${y(depth)} H ${left + radius}
+    Q ${left} ${y(depth)} ${left} ${y(depth - radius)}
+    C ${left} ${y(depth * .38)} ${left + inset} ${y(depth * .2)} ${left} ${y(radius)}
+    Q ${left} ${y(0)} ${left + radius} ${y(0)} Z")`.replace(/\s+/g, ' ');
+}
+
 function enhanceSelect(select) {
   const trigger = document.createElement('button');
   trigger.type = 'button'; trigger.id = `${select.id}-menu`; trigger.className = 'room-menu-trigger';
@@ -152,7 +182,7 @@ function enhanceSelect(select) {
     const text = document.createElement('span'); text.textContent = option.textContent;
     const check = document.createElement('span'); check.className = 'menu-check'; check.textContent = '✓'; check.setAttribute('aria-hidden', 'true');
     item.append(text, check); menu.append(item);
-    item.onclick = () => { select.value = option.value; select.dispatchEvent(new Event('change', {bubbles:true})); menu.hidePopover(); trigger.focus({preventScroll:true}); };
+    item.onclick = () => { select.value = option.value; select.dispatchEvent(new Event('change', {bubbles:true})); close(); trigger.focus({preventScroll:true}); };
     return item;
   });
   function sync() {
@@ -166,9 +196,36 @@ function enhanceSelect(select) {
     const rect = trigger.getBoundingClientRect();
     menu.style.left = `${Math.max(8,Math.min(rect.right-menu.offsetWidth,innerWidth-menu.offsetWidth-8))}px`;
     menu.style.top = `${Math.max(8,rect.bottom+6+menu.offsetHeight>innerHeight-8?rect.top-menu.offsetHeight-6:rect.bottom+6)}px`;
+    if (document.body.dataset.surfaceStyle === 'glass2') {
+      const above = menu.offsetTop < rect.top;
+      const width = menu.offsetWidth, height = menu.offsetHeight;
+      const origin = rect.left + rect.width / 2 - menu.offsetLeft;
+      const contour = (progress, neck) => menuContour(width, height, origin, rect.width, above, progress, neck);
+      const gap = above ? rect.top - menu.offsetTop - height : rect.bottom - menu.offsetTop;
+      menu.style.setProperty('--glass-fold', contour(0, 0));
+      menu.style.setProperty('--glass-open', contour(1, 0));
+      menu.style.setProperty('--glass-gap', `${gap}px`);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        menu.animate([
+          { clipPath: contour(0, 0), transform: `translateY(${gap}px)` },
+          { offset: .49, clipPath: contour(.64, 1), transform: `translateY(${gap}px)` },
+          { offset: .78, clipPath: contour(.94, .45), transform: `translateY(${gap * .7}px)` },
+          { clipPath: contour(1, 0), transform: 'translateY(0)' }
+        ], { id: 'glass-menu-open', duration: 550, easing: 'cubic-bezier(.24,.55,.27,1)' });
+      }
+      trigger.dataset.menuSide = above ? 'above' : 'below';
+      items.forEach((item, index) => item.style.setProperty('--arrival', `${185 + Math.min(index, 8) * 24}ms`));
+    }
     (last ? items.at(-1) : items.find(item=>item.getAttribute('aria-checked')==='true') || items[0]).focus({preventScroll:true});
   }
-  trigger.onclick = () => menu.matches(':popover-open') ? close() : open();
+  // O navegador precisa reconhecer o acionador para que o segundo clique
+  // não dispense o popover antes de chegar ao nosso manipulador.
+  if (select.id === 'cycle-mode') trigger.popoverTargetElement = menu;
+  trigger.onclick = event => {
+    event.preventDefault();
+    if (menu.matches(':popover-open')) close();
+    else open();
+  };
   trigger.onkeydown = event => { if (['ArrowDown','ArrowUp'].includes(event.key)) {event.preventDefault(); open(event.key==='ArrowUp');} };
   menu.addEventListener('keydown', event => {
     const index = items.indexOf(document.activeElement);
@@ -180,6 +237,13 @@ function enhanceSelect(select) {
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();trigger.focus();}
     if(event.key==='Tab'){close();trigger.focus();}
   });
+  menu.addEventListener('beforetoggle', event => {
+    if (event.newState === 'closed') {
+      for (const animation of menu.getAnimations()) {
+        if (animation.id === 'glass-menu-open') animation.cancel();
+      }
+    }
+  });
   menu.addEventListener('toggle',()=>trigger.setAttribute('aria-expanded',String(menu.matches(':popover-open'))));
   select.addEventListener('change',sync);
   select.addEventListener('selection:sync',sync);
@@ -189,4 +253,28 @@ function enhanceSelect(select) {
   document.addEventListener('click',event=>{if(event.target.closest('.close-button,[data-panel]'))close();},true);
   new MutationObserver(()=>{if(document.body.classList.contains('focus-hidden'))close();}).observe(document.body,{attributes:true,attributeFilter:['class']});
   sync();
+  if (select.id === 'cycle-mode') {
+    const host = document.createElement('div');
+    host.id = 'cycle-glass-select';
+    host.hidden = true;
+    trigger.after(host);
+    let unmount;
+    async function syncStyle() {
+      if (document.body.dataset.surfaceStyle === 'glass2') {
+        const { mountCycleSelect } = await import('./vendor/liquid-glass-select.js');
+        if (unmount || document.body.dataset.surfaceStyle !== 'glass2') return;
+        close();
+        trigger.hidden = true;
+        host.hidden = false;
+        unmount = mountCycleSelect(host, select);
+      } else if (unmount) {
+        unmount();
+        unmount = undefined;
+        host.hidden = true;
+        trigger.hidden = false;
+      }
+    }
+    new MutationObserver(syncStyle).observe(document.body, { attributes: true, attributeFilter: ['data-surface-style'] });
+    syncStyle();
+  }
 }
