@@ -581,11 +581,11 @@
 /* As duas partes do vidro têm a mesma transparência durante toda a animação. */
 .workspace #cycle-glass-select [data-glass-host] > canvas,
 .workspace [data-glass-popup][data-glass-skip] > canvas {
-  filter: opacity(.22);
+  filter: opacity(.44);
 }
 /* Em repouso a lente do botão continua visível e acompanha o ponteiro. */
 .workspace:not(:has([data-glass-popup][data-ending-style])) #cycle-glass-select [data-glass-host][aria-expanded=false]:not(:active) > canvas {
-  filter: opacity(.12);
+  filter: opacity(.24);
 }
 .workspace:not(:has([data-glass-popup][data-ending-style])) #cycle-glass-select [data-glass-host][aria-expanded=false]:not(:active)::before {
   content: '';
@@ -613,13 +613,17 @@
 .workspace:has([data-glass-popup][data-side=bottom]:is([data-open], [data-ending-style])) #timer-config #alarm-sound-menu {
   opacity: 0;
 }
+/* O canvas desenha a borda no contorno líquido em todos os quadros. */
 .workspace [data-glass-popup][data-glass-skip] > [data-glass-card-shadow] {
+  box-shadow: none;
+  backdrop-filter: blur(7px);
+}
+.workspace [data-glass-popup][data-glass-skip][data-glass-off] > [data-glass-card-shadow] {
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 42%),
     inset 0 1px 2px rgb(255 255 255 / 60%),
     inset 1px 0 3px rgb(216 234 255 / 23%),
     0 0 5px rgb(227 239 255 / 18%);
-  backdrop-filter: blur(7px);
 }
 
 .workspace[data-surface-style=glass2] #workspace-ui > #viewport-1-winner-hero:has(.pomodoro-card-surface) {

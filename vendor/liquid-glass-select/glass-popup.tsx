@@ -66,9 +66,10 @@ import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 const DESIGN_HEIGHT = 120
 /** The control is GlassButton's glass: its tint, no frost, its light and shadow. */
 // Optical defaults of GlassCard, applied to the Select's existing animated surface.
-const CARD = { tint: 0.85, darkTint: 0.24, dark: [0.86, 0.89, 0.92] as Rgb, blur: 3, frostMix: 1, frostEdge: 1, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
+const CARD = { tint: 0.14, darkTint: 0.14, dark: [0.86, 0.89, 0.92] as Rgb, blur: 3, frostMix: 1, frostEdge: 1, saturation: 1.5, bendCurve: 12, bendDepth: 0.7 }
 /** Under a control painted in its own colour, the surface's tint covers this much. */
 const FILLED = 0.92
+const MOVING_RIM = { alpha: 1, width: 1.55 }
 const LINE = { alpha: 0, darkAlpha: 0.45, width: 0.95 }
 /**
  * The same glass as a GlassCard's props, for a card that belongs to a surface and lies beside it
@@ -527,11 +528,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     blur: CARD.blur,
     bendCurve: CARD.bendCurve,
     bendDepth: CARD.bendDepth,
-    borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
-    borderWidth: LINE.width,
+    borderAlpha: MOVING_RIM.alpha,
+    borderWidth: MOVING_RIM.width,
     color: cardTint,
     saturation: CARD.saturation,
-    borderShade: lightTone ? 0 : 1,
+    borderShade: 1,
   })
 
   /** Everything both canvases need, in viewport px. */
@@ -707,7 +708,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const carried = morphs && glowList && MORPH.closeSoft > 0.5 && !isOpen()
     const home = carried ? 1 - smooth(0, 1, t) : 0
     const reach = a.height * sc * (glowList ? tune.selectReach + tune.selectSpread * spreading : tune.reach + tune.spread * spreading)
-    const lit =
+    const pressLight =
       glow.x > 0.004
         ? {
             x: lerp(lerp(glowAt.x, 0, home), blob?.x ?? 0, wide),
@@ -718,6 +719,18 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             spill: tune.halo,
           }
         : undefined
+    // Follow the moving glass even after the initial pointer flash has faded.
+    const flow = blob ? 4 * t * (1 - t) : 0
+    const lit = blob && flow > 0
+      ? {
+          x: lerp(pressLight?.x ?? 0, blob.x * 0.6, flow),
+          y: lerp(pressLight?.y ?? 0, blob.y * 0.6, flow),
+          r: Math.max(pressLight?.r ?? 0, Math.hypot(blob.hx, blob.hy, blob.y) * 1.5),
+          amount: (pressLight?.amount ?? 0) + 1.6 * flow,
+          blob: Math.max(pressLight?.blob ?? 0, flow),
+          spill: pressLight?.spill ?? 0,
+        }
+      : pressLight
     // Borders, read here with the rest: after this, a frame only writes.
     const edge = { hostLeft: host.clientLeft, hostTop: host.clientTop, left: content?.clientLeft ?? 0, top: content?.clientTop ?? 0 }
     // Once the surface's canvas has drawn, it carries the whole body: the control's own canvas rests.
@@ -731,7 +744,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // label is still there to lie on the glass. Once the label has gone and the glass is the card's,
     // the surface's canvas draws it whole and the control's rests.
     const whole = !!grown && card >= 0.999 && t >= MENU.labelTo
-    return { a, c, sc, stretch, seam, body, blob, t, card, out, sway, ride, lit, edge, morph, grow: grown, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined }
+    return { a, c, sc, stretch, seam, body, blob, t, flow, card, out, sway, ride, lit, edge, morph, grow: grown, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined }
   }
   // One measurement per frame. Both canvases draw the same shape, and each writes styles as
   // it draws: a second measurement after those writes would lay the page out again.
@@ -845,11 +858,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: CARD.bendCurve, bendDepth: CARD.bendDepth, saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      tune: { bendCurve: lerp(CARD.bendCurve, 2, s.flow), bendDepth: lerp(CARD.bendDepth, 2.6, s.flow), saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
-      border: lightTone ? [0, 0, 0] : [1, 1, 1],
-      borderAlpha: lightTone ? LINE.alpha : LINE.darkAlpha,
-      borderWidth: LINE.width,
+      border: s.blob || !lightTone ? [1, 1, 1] : [0, 0, 0],
+      borderAlpha: s.blob ? MOVING_RIM.alpha : lightTone ? LINE.alpha : LINE.darkAlpha,
+      borderWidth: s.blob ? MOVING_RIM.width : LINE.width,
       outline: { color: [0, 0, 0], alpha: lightTone ? 0 : 0.17, width: 0.1 },
       surface,
       edgeClear: 0.2,
@@ -940,6 +953,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // opening uploads the page once and not on every frame.
           return again || recoloured
         },
+        // Use the card’s radial lens on both halves of the morph.
+        radial: 0.10 * (1 + 0.85 * clamp(Math.max(swPress.x, glow.x))),
         refract: 44,
         magnify: 0,
         dispersion: 0,
