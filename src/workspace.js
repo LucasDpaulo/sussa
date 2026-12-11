@@ -74,7 +74,7 @@ export function initWorkspace({state, save, toast}) {
   nav.innerHTML=Object.keys(labels).map(name=>`<button data-panel="${name}" aria-controls="viewport-1-winner-${name}" aria-expanded="false"><span>${icon(name)}</span>${labels[name]}</button>`).join('');
 
   const spaces=document.createElement('div');spaces.id='viewport-1-winner-spaces';
-  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha Dunas, uma imagem ou um vídeo para o fundo. O vídeo é controlado pela barra no rodapé da tela.</p><button type="button" id="choose-colors" aria-pressed="false">Dunas</button><div id="youtube-slot"></div><button id="choose-background" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><input id="background-file" type="file" accept="image/*" hidden><div id="scene-now" hidden><span>Tocando agora</span><b></b><small></small><div id="now-favorite"></div></div><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
+  spaces.innerHTML=`<div class="panel-content"><div id="youtube-slot"></div><button id="choose-background" class="workspace-glass-button" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><button type="button" id="choose-colors" class="workspace-glass-button" aria-pressed="false">Dunas</button><p class="scene-default">Dunas · Padrão do sistema</p><input id="background-file" type="file" accept="image/*" hidden><div id="scene-now" hidden><span>Tocando agora</span><b></b><small></small><div id="now-favorite"></div></div><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
   root.append(spaces);
   const settings=$('#settings');
   settings.innerHTML=`<header><h2>Aparência e foco</h2><button data-close aria-label="Fechar">×</button></header><p>Escolha o acabamento dos painéis e controles.</p><label>Visual<select id="surface-style"><option value="solid">Sólido</option><option value="glass">Glass</option><option value="glass2">Glass 2.0</option></select></label><label>Ocultar barras<input id="auto-hide" type="checkbox" ${preferences.autoHide?'checked':''}></label><label>Tempo de espera (s)<input id="hide-after" type="number" min="2" max="120" value="${preferences.hideAfter}"></label><p class="hint">As barras superior e lateral somem após a espera. Os painéis abertos continuam visíveis. Mova o mouse, toque na tela ou pressione uma tecla para mostrar as barras novamente.</p><button id="reset-layout">Restaurar posições</button><hr><button id="notify">Ativar notificações</button>`;
@@ -322,10 +322,12 @@ export function initWorkspace({state, save, toast}) {
     }
     liveCards = live;
     if (!enabled() || !visibleCards.size) return;
-    const { mountWorkspaceCard } = await import('./vendor/liquid-glass-select.js');
+    const { mountWorkspaceCard, mountWorkspaceButton } = await import('./vendor/liquid-glass-select.js');
     if (!enabled()) return;
     for (const host of visibleCards) {
-      if (!mountedCards.has(host)) mountedCards.set(host, mountWorkspaceCard(host, liveCards));
+      if (mountedCards.has(host)) continue;
+      const mount = host.matches('.workspace-glass-button') ? mountWorkspaceButton : mountWorkspaceCard;
+      mountedCards.set(host, mount(host, liveCards));
     }
   }
   const cardVisibility = new IntersectionObserver(entries => {
@@ -335,6 +337,34 @@ export function initWorkspace({state, save, toast}) {
     }
     syncCards();
   });
+  // Abas, seletores, cartões de conteúdo e ferramentas de janela já têm gestos próprios.
+  const separateControls = '.window-handle,.mode-tabs,.room-menu,.glass-select-control,.yt-tabs,.periods,.note-item,.yt-card,.yt-star,.resize-grip,.close-button,.info-button,.room-menu-trigger,[data-glass-popup],[data-panel],[data-room],#compact-tools,#window-controls';
+  function observeAction(button) {
+    if (!button.closest('.floating-panel,dialog,#workspace-bar,#scene-bar') || button.closest(separateControls)) return;
+    button.classList.add('workspace-glass-button');
+    cardVisibility.observe(button);
+  }
+  document.querySelectorAll('button').forEach(observeAction);
+  const actionChanges = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches('button')) observeAction(node);
+        else node.querySelectorAll('button').forEach(observeAction);
+      }
+      for (const node of record.removedNodes) {
+        if (!(node instanceof Element) || node.isConnected) continue;
+        const removed = node.matches('.workspace-glass-button') ? [node] : node.querySelectorAll('.workspace-glass-button');
+        for (const button of removed) {
+          cardVisibility.unobserve(button);
+          visibleCards.delete(button);
+          mountedCards.get(button)?.();
+          mountedCards.delete(button);
+        }
+      }
+    }
+  });
+  actionChanges.observe(document.body, {childList:true, subtree:true});
   cardHosts.forEach(host => cardVisibility.observe(host));
   new MutationObserver(syncCards).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-surface-style', 'data-scene']});
   reducedTransparency.addEventListener('change', syncCards);

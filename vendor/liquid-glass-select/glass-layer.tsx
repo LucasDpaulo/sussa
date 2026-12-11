@@ -49,6 +49,8 @@ import {
   TEMPO_CSS,
   clamp,
   cohesionSoftness,
+  applyVideoControlGlass,
+  type GlassLens,
   getGlassEngine,
   lerp,
   mixRgb,
@@ -555,7 +557,7 @@ export function GlassLayer({
 
   useEffect(() => {
     const canvas = canvasRef.current
-    const host = canvas?.parentElement
+    const host = canvas?.closest<HTMLElement>('[data-glass-host]') ?? canvas?.parentElement
     const ctx = canvas?.getContext('2d')
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
@@ -679,6 +681,7 @@ export function GlassLayer({
     }
     const maxScale = () => 1 + (2 * MAX_GROW_PX) / Math.max(w, 1)
     const view: GlassView = {
+      host,
       canvas,
       ctx,
       dirty: true,
@@ -743,7 +746,7 @@ export function GlassLayer({
         view.grow = scale.x
         const fading = 1 - colorT > 0.004
         colorT = fading ? colorT + (1 - colorT) * Math.min(1, dt * 14) : 1
-        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading || (clear && live && view.visible)
+        return a || b || c || d || e || greeting || nodding || nodDue || bend > 0 || fading
       },
       lens: (refresh) => {
         if (refresh) {
@@ -922,7 +925,7 @@ export function GlassLayer({
               // On its way in a droplet is let go of sooner: its bridge would swell the body's end.
               return [{ x, y: b.y, r: b.r * size, k: soft * (1 - 0.6 * closing) }]
             })
-        return {
+        const lens: GlassLens = {
           // The canvas is placed against the padding box; the glass is measured on the border box.
           left: -padX - host.clientLeft,
           top: -padTop - host.clientTop,
@@ -1052,13 +1055,13 @@ export function GlassLayer({
                     page.stale = true
                   }
                   // The page is re-painted when the glass moves over it, and at most every 120 ms otherwise.
-                  // `live` reads it again every frame at 60 Hz, and every second or third frame on a faster display.
+                  // Live views sample the scene independently of their interaction frames.
                   // Not while the page scrolls and the glass rides along (`carried`): nothing behind it
                   // changes then, and a picture every 120 ms of a scroll is a hitch every 120 ms on a
                   // phone. It takes one once the scroll has ended instead, for what the scroll brought in.
                   // (Glass inside its picture takes the next one where it comes to rest, or at once
                   // when the colour of the page itself has changed: a theme.)
-                  const aged = now - page.at > (live ? 12 : 120)
+                  const aged = now - page.at >= (live ? 90 : 120)
                   const carried = rides && byScroll
                   const again = !!page.ctx && (page.stale || (holds ? recoloured : (moved && !rides) || (aged && !carried)))
                   clearTimeout(page.timer)
@@ -1164,6 +1167,10 @@ export function GlassLayer({
           // The host's scale on screen (its own and its ancestors'), without a pull's stretch, which the canvas undoes.
           scale: rect.width / Math.max(w * px, 1e-3),
         }
+        if (document.body.dataset.scene === 'youtube' && host.classList.contains('workspace-glass-button')) {
+          applyVideoControlGlass(lens, pressed || view.held === true, pc)
+        }
+        return lens
       },
       drawn: () => {
         if (ready) return
@@ -1272,8 +1279,16 @@ export function GlassLayer({
     }
     if (clear) addEventListener('scroll', onScroll, { passive: true, capture: true })
     engine.add(view)
+    // The dunes change slowly. Sample their colour independently of the pointer springs.
+    const sceneTimer = clear && live ? window.setInterval(() => {
+      if (!view.visible || document.hidden) return
+      if (document.querySelector('[data-glass-popup]:is([data-glass-arriving], [data-ending-style])')) return
+      view.repaint = true
+      engine.wake()
+    }, 100) : undefined
 
     return () => {
+      clearInterval(sceneTimer)
       engine.remove(view)
       clearTimeout(page.timer)
       ctx.clearRect(0, 0, canvas.width, canvas.height)

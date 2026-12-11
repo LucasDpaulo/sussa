@@ -205,7 +205,26 @@ export type GlassLens = {
   scale?: number
 }
 
+/** Original selector finish used over an embedded video. The translucent fill lets
+ * the browser composite the iframe while the lens draws its own rim and press light. */
+export function applyVideoControlGlass(lens: Omit<GlassLens, 'left' | 'top'>, active: boolean, pressure: number) {
+  const [r, g, b] = lens.surface
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5
+  lens.color = light ? [1, 1, 1] : [0.86, 0.89, 0.92]
+  lens.fillOpacity = active ? 0.44 : 0.24
+  lens.border = [1, 1, 1]
+  lens.borderAlpha = lens.blob ? 0.76 : 0.52
+  lens.borderWidth = lens.blob ? 1.1 : 0.95
+  lens.outline = { color: [0, 0, 0], alpha: light ? 0 : 0.17, width: 0.1 }
+  lens.tune = { ...lens.tune, bendCurve: 12, bendDepth: 0.7, saturation: 1.5, frostEdge: 1 }
+  if (lens.refraction) Object.assign(lens.refraction, {
+    radial: 0.10 * (1 + 0.85 * clamp(pressure)), refract: 44, dispersion: 0,
+    frost: 0.14, blur: 3, blurMix: 1,
+  })
+}
+
 export type GlassView = {
+  host?: HTMLElement
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D
   dirty: boolean
@@ -1943,7 +1962,7 @@ function createEngine(): GlassEngine | null {
   }
   const lights = new Map<GlassView, Lit>()
   let relit = false
-  const hostOf = (v: GlassView) => v.canvas.parentElement
+  const hostOf = (v: GlassView) => v.host ?? v.canvas.parentElement
   /** The pointer is on this glass: inside its body, and on its host (not on something lying over it). */
   const onBlob = (s: Lit) => !!s.blob && Math.abs(beam.x - (s.sx - s.bodyX + s.blob.x)) <= s.blob.hx && Math.abs(beam.y - (s.sy + s.blob.y)) <= s.blob.hy
   const under = (v: GlassView, s: Lit) => {
@@ -2187,6 +2206,7 @@ function createEngine(): GlassEngine | null {
     v: GlassView
     m: GlassLens
     host: Element
+    group: Element | null
     /** Screen px per canvas px, and the lens centre on screen (the canvas's own (cx, cy)). */
     g: number
     sx: number
@@ -2231,6 +2251,7 @@ function createEngine(): GlassEngine | null {
       v,
       m,
       host,
+      group: host.parentElement,
       g,
       sx: m.screenX,
       sy: m.screenY,
@@ -2297,7 +2318,9 @@ function createEngine(): GlassEngine | null {
     for (const a of pool) {
       const found: { b: Melt; gap: number; k: number; join: number }[] = []
       for (const b of pool) {
-        if (b === a || a.host.contains(b.host) || b.host.contains(a.host)) continue
+        // Only adjacent controls in the same group can share an edge. A popup
+        // passing over a button belongs to a different layer of the interface.
+        if (b === a || a.group !== b.group) continue
         const soft = cohesionSoftness(Math.min(a.rest, b.rest))
         if (soft <= 0) continue
         const gap = Math.max(Math.abs(b.x - a.x) - a.hx - b.hx, Math.abs(b.y - a.y) - a.hy - b.hy)
@@ -3118,7 +3141,7 @@ function createEngine(): GlassEngine | null {
     attributes: true,
     attributeFilter: ['class', 'data-theme', 'style'],
   })
-  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme'], subtree: true })
+  new MutationObserver(invalidateAll).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'data-scene'], subtree: true })
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', invalidateAll)
   // A radial bend scales with the viewport.
   window.addEventListener('resize', invalidateAll, { passive: true })

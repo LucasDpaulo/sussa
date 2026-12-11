@@ -60,7 +60,7 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
+import { applyVideoControlGlass, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 
 const DESIGN_HEIGHT = 120
@@ -839,7 +839,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   const lensFor = (box: Box, s: NonNullable<ReturnType<typeof shape>>, page: Page, repaint: () => void, card = 0): Omit<GlassLens, 'left' | 'top'> => {
     // A swollen control's bevel and shadow swell with it, on both canvases alike.
     const unit = (s.a.height * s.sc) / DESIGN_HEIGHT
-    return {
+    const lens: Omit<GlassLens, 'left' | 'top'> = {
       width: box.W,
       height: box.H,
       unit,
@@ -857,13 +857,20 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: CARD.bendCurve, bendDepth: CARD.bendDepth, saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card, rim: s.blob ? 1 : triggerRimLight },
+      tune: {
+        bendCurve: lerp(1.6, CARD.bendCurve, card),
+        bendDepth: lerp(1, CARD.bendDepth, card),
+        saturation: lerp(1, CARD.saturation, card),
+        frostEdge: CARD.frostEdge,
+        fresnel: 1 - card,
+        rim: s.blob ? 1 : triggerRimLight,
+      },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
-      fillOpacity: s.c || pressed ? 0.44 : 0.24,
+      fillOpacity: lerp(1, s.c || pressed ? 0.44 : 0.24, card),
       border: [1, 1, 1],
-      borderAlpha: s.blob ? MOVING_RIM.alpha : 0.52,
+      borderAlpha: s.blob ? MOVING_RIM.alpha : 0.52 * card,
       borderWidth: s.blob ? MOVING_RIM.width : LINE.width,
-      outline: { color: [0, 0, 0], alpha: lightTone ? 0 : 0.17, width: 0.1 },
+      outline: { color: [0, 0, 0], alpha: lightTone ? 0 : 0.17 * card, width: 0.1 },
       surface,
       edgeClear: 0.2,
       hoverRim: hovered && card < 0.5,
@@ -954,20 +961,24 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           // opening uploads the page once and not on every frame.
           return again || recoloured
         },
-        // Use the card’s radial lens on both halves of the morph.
-        radial: 0.10 * (1 + 0.85 * clamp(Math.max(swPress.x, glow.x))),
+        // Ease from clear button glass into the radial, frosted menu surface.
+        radial: card * 0.10 * (1 + 0.85 * clamp(Math.max(swPress.x, glow.x))),
         refract: 44,
         magnify: 0,
-        dispersion: 0,
+        dispersion: 0.12 * (1 - card),
         blurCenter: 0.35,
         blurEdge: 2.2,
         frost: lerp(cover, cardCover, card),
-        blur: CARD.blur,
+        blur: card * CARD.blur,
         blurMix: CARD.frostMix,
       },
       screenX: s.body.cx,
       screenY: s.body.cy,
     }
+    if (document.body.dataset.scene === 'youtube') {
+      applyVideoControlGlass(lens, !!s.c || pressed, Math.max(swPress.x, glow.x))
+    }
+    return lens
   }
 
   /** What a rim mirrors of the page around its canvas (`height`: the control's own). */
@@ -1004,8 +1015,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const s = engine.resolveColor(surfaceColorOf(host.parentElement))
     surface = [s[0], s[1], s[2]]
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
-    tint = light ? [1, 1, 1] : CARD.dark
-    cover = light ? CARD.tint : CARD.darkTint
+    tint = [218 / 255, 226 / 255, 237 / 255]
+    cover = 0.12
     cardCover = light ? CARD.tint : CARD.darkTint
     cardTint = light ? [1, 1, 1] : CARD.dark
     if ('glassFill' in host.dataset) {
@@ -1681,7 +1692,7 @@ export function GlassPopupSurface({ popup: morph }: { popup: GlassPopup }) {
   useEffect(() => morph.setPanel(canvasRef.current, holdRef.current, shadowRef.current), [morph])
   return (
     <>
-      <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
+      <canvas ref={canvasRef} aria-hidden data-glass-skip="" style={canvasStyle} />
       <span ref={holdRef} aria-hidden data-glass-hold="" />
       <span ref={shadowRef} aria-hidden data-glass-card-shadow="" />
     </>
@@ -1698,7 +1709,7 @@ export function GlassPopupAnchor({ popup }: { popup: GlassPopup }) {
       <style href="liquid-glass-popup" precedence="default">
         {CSS}
       </style>
-      <canvas ref={canvasRef} aria-hidden style={canvasStyle} />
+      <canvas ref={canvasRef} aria-hidden data-glass-skip="" style={canvasStyle} />
     </>
   )
 }

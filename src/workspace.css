@@ -77,6 +77,7 @@ body.workspace,html:has(body.workspace){height:100%;overflow:hidden;background:#
 .workspace-chrome,#workspace-ui{transition:opacity .3s}
 body.focus-hidden .workspace-chrome{opacity:0!important;pointer-events:none!important}
 body.focus-hidden .workspace-chrome *{pointer-events:none!important}
+.scene-default{margin:4px 0 0;color:var(--muted);font-size:12px}
 #scene-status{font-size:12px;color:#f4b59f;margin-top:12px}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap}
 .workspace #settings label{font-size:13px}
@@ -458,7 +459,10 @@ body.workspace[data-input-mode=pointer] :is(button,input,select,summary,a):focus
 #scene-credit,#ambience-status,#ambience-controls details{font-size:12px;color:var(--muted);line-height:1.6}
 #ambience-controls input[type=checkbox],#still-scene{vertical-align:middle;margin-right:6px}
 /* Explorar YouTube */
-.workspace #youtube-catalog{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:auto}
+.workspace #youtube-catalog{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:hidden}
+.workspace #youtube-catalog[open]{display:flex;flex-direction:column}
+.workspace #youtube-catalog > :is(header,.yt-filters){flex:none}
+.workspace #youtube-catalog .yt-results{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
 .workspace #open-youtube{width:100%;margin:4px 0 10px;min-height:40px}
 .workspace .yt-filters{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-bottom:14px}
 .workspace .yt-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:11px;background:#00000026}

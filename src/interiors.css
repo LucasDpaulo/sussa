@@ -381,7 +381,27 @@
 }
 
 .workspace[data-surface-style=glass2] #youtube-catalog{border-radius:28px}
-.workspace #choose-background{width:100%;margin:6px 0}
+.workspace #viewport-1-winner-spaces :is(#open-youtube,#choose-background,#choose-colors){width:100%;min-height:40px;box-sizing:border-box;margin:6px 0}
+.workspace-button-lens { display: contents; }
+.workspace[data-surface-style=glass2]:not(.compact-mode) .workspace-glass-button {
+  position: relative;
+  isolation: isolate;
+  --glass-tint: #dae2ed;
+  background: rgb(218 226 237 / 12%);
+  color: #fff;
+  border-radius: 999px !important;
+  font: 500 13px/1.4 var(--ui-font);
+  cursor: pointer;
+}
+.workspace[data-surface-style=glass2] #choose-colors[aria-pressed=true]::before {
+  content: "✓";
+  margin-inline-end: .5em;
+}
+.workspace[data-surface-style=glass2] .workspace-glass-button:focus-visible {
+  outline: 2px solid var(--detail-blue);
+  outline-offset: 3px;
+}
+
 
 .workspace #viewport-1-winner-stats #chart {
   background-image: repeating-linear-gradient(to top, #d9e6fa33 0 1px, transparent 1px 35px);
@@ -541,6 +561,10 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+.workspace {
+  --glass-control-fill: #ffffff15;
+  --glass-control-edge: #ffffff60;
+}
 .workspace .glass-select-control [data-glass-host] {
   display: flex;
   align-items: center;
@@ -550,7 +574,7 @@
   min-height: 39px;
   border-radius: 999px;
   padding: 7px 14px;
-  background: #ffffff15;
+  background: rgb(218 226 237 / 12%);
   font: 500 13px/1.4 var(--ui-font);
   color: #f4f6fa;
   text-shadow: none;
@@ -625,14 +649,6 @@
   }
 }
 
-.workspace:not(:has([data-glass-popup][data-ending-style])) .glass-select-control [data-glass-host][aria-expanded=false]:not(:active)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: url('/assets/surface-grain.svg') repeat;
-  pointer-events: none;
-}
 @media (any-hover: hover) {
   .workspace:not(:has([data-glass-popup][data-ending-style])) .glass-select-control [data-glass-host]:not([data-glass-ready]):hover:not(:active)::after {
     content: '';
@@ -703,6 +719,26 @@
   display: none;
 }
 
+@media not (prefers-reduced-transparency: reduce) {
+  /* O navegador compõe o vídeo sob a película. A mesma linha branca
+     contorna os controles largos e os seletores. */
+  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
+    :is(.workspace-glass-button, .glass-select-control [aria-expanded=false]) {
+    background: rgb(255 255 255 / 8%) !important;
+    border: 1px solid rgb(255 255 255 / 32%) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), inset 0 -1px 0 rgb(255 255 255 / 3%) !important;
+  }
+  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
+    :is(.workspace-button-lens, .glass-select-control [aria-expanded=false]) > canvas {
+    opacity: .22;
+    mix-blend-mode: screen;
+  }
+  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
+    :is(.workspace-glass-button:active .workspace-button-lens, .glass-select-control [aria-expanded=false]:active) > canvas {
+    opacity: .8;
+  }
+}
+
 .workspace[data-surface-style=glass2]:not(.compact-mode) {
   --ui-font: Geist, system-ui, sans-serif;
   font-family: var(--ui-font);
@@ -731,4 +767,19 @@
 .workspace[data-surface-style=glass2] :is(.floating-panel, dialog) :is(input, textarea)[placeholder]::placeholder {
   color: #f5f6fa;
   opacity: 1;
+}
+
+@media not (prefers-reduced-transparency: reduce) {
+  .workspace[data-surface-style=glass2]:not(.compact-mode) :is(#viewport-1-winner-hero, #viewport-1-winner-stats)
+    :is(#toggle-timer, #reset, .liquid-mode-indicator, .stats-controls .room-menu-trigger, .stats-footer button) {
+    background: var(--glass-control-fill);
+    border: 1px solid var(--glass-control-edge);
+    box-shadow: inset 0 1px 1px #ffffff22, 0 1px 2px #10152233;
+    color: white;
+    text-shadow: 0 1px 2px #17203188;
+  }
+  .workspace[data-surface-style=glass2]:not(.compact-mode) :is(#viewport-1-winner-hero, #viewport-1-winner-stats)
+    :is(#toggle-timer, #reset, .stats-controls .room-menu-trigger, .stats-footer button):enabled:hover {
+    background: #ffffff24;
+  }
 }

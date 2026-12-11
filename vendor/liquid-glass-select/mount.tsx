@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { GlassLayer } from './glass-layer';
 import { GlassCard } from './glass-card';
 import { GlassSelect } from './glass-select';
 
@@ -41,6 +42,30 @@ export function mountGlassSelect(host: HTMLElement, select: HTMLSelectElement, l
     select.removeEventListener('selection:sync', sync);
     form?.removeEventListener('settings:open', sync);
     root.unmount();
+  };
+}
+
+export function mountWorkspaceButton(button: HTMLButtonElement, live: boolean) {
+  const layer = document.createElement('span');
+  layer.className = 'workspace-button-lens';
+  layer.dataset.glassSkip = '';
+  layer.setAttribute('aria-hidden', 'true');
+  button.dataset.glassHost = '';
+  button.prepend(layer);
+  const root = createRoot(layer);
+  const render = () => root.render(<GlassLayer live={live} tint={0.12} disabled={button.disabled} />);
+  render();
+  // Alguns controles reescrevem seu texto ou ícone quando a ação muda.
+  const observer = new MutationObserver(records => {
+    if (layer.parentElement !== button) button.prepend(layer);
+    if (records.some(record => record.type === 'attributes')) render();
+  });
+  observer.observe(button, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+  return () => {
+    observer.disconnect();
+    root.unmount();
+    layer.remove();
+    delete button.dataset.glassHost;
   };
 }
 

@@ -25,14 +25,15 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     <div class="yt-filters"><div class="yt-category-row"><div class="yt-tabs" role="group" aria-label="Categoria">${categories.map(c => `<button type="button" data-yt-category="${c.id}">${c.title}</button>`).join('')}<button type="button" data-yt-category="link">Link</button><button type="button" data-yt-category="favorites" title="Favoritos" aria-label="Favoritos">★</button></div>
     <button type="button" id="yt-refresh" title="Mostrar outras opções" aria-label="Mostrar outras opções"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1.8 7.2M20 5v5h-5"/></svg></button></div>
     <div class="yt-tabs yt-period" role="group" aria-label="Período">${periods.map(([id, label]) => `<button type="button" data-yt-period="${id}">${label}</button>`).join('')}</div></div>
-    <form id="yt-link-form" hidden>
+    <div class="yt-results"><form id="yt-link-form" hidden>
       <label for="yt-link-url">Link do vídeo do YouTube</label>
       <div><input id="yt-link-url" type="url" placeholder="Cole o link do vídeo" required><button class="primary" type="submit">Salvar</button></div>
     </form>
     <p id="yt-status" role="status"></p><div id="yt-grid"></div><button type="button" id="yt-more" hidden>Carregar mais vídeos</button>
-    <p class="hint">Os vídeos tocam como fundo pelo player oficial do YouTube e podem exibir anúncios. O som, a pausa e o enquadramento ficam na barra do rodapé da tela.</p>`;
+    <p class="hint">Os vídeos tocam como fundo pelo player oficial do YouTube e podem exibir anúncios. O som, a pausa e o enquadramento ficam na barra do rodapé da tela.</p></div>`;
   document.body.append(dialog);
   const $ = selector => dialog.querySelector(selector);
+  const results = $('.yt-results');
   const grid = $('#yt-grid');
   const linkForm = $('#yt-link-form');
   const linkInput = $('#yt-link-url');
@@ -78,7 +79,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
 
   const open = document.createElement('button');
-  open.id = 'open-youtube'; open.type = 'button'; open.className = 'primary';
+  open.id = 'open-youtube'; open.type = 'button'; open.className = 'primary workspace-glass-button';
   open.textContent = '▶ Explorar vídeos do YouTube';
   open.onclick = () => { dialog.showModal(); render(); };
   document.querySelector('#youtube-slot')?.append(open);
@@ -155,12 +156,12 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
   refresh.onclick = () => {
     if (!paging || paging.busy) return;
     paging.replace = true;
-    dialog.scrollTop = 0;
+    results.scrollTop = 0;
     loadMore(true);
   };
   more.onclick = () => loadMore();
-  dialog.addEventListener('scroll', () => {
-    if (!more.hidden && !more.disabled && dialog.scrollHeight - dialog.scrollTop - dialog.clientHeight < 450) loadMore();
+  results.addEventListener('scroll', () => {
+    if (!more.hidden && !more.disabled && results.scrollHeight - results.scrollTop - results.clientHeight < 450) loadMore();
   });
   dialog.addEventListener('close', () => { request++; paging = null; grid.inert = false; grid.classList.remove('is-updating'); grid.removeAttribute('aria-busy'); });
 
@@ -218,7 +219,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     const current = ++request;
     paging = null; more.hidden = true; more.disabled = false;
     beginUpdate();
-    dialog.scrollTop = 0;
+    results.scrollTop = 0;
     dialog.querySelectorAll('[data-yt-category]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ytCategory === prefs.category));
     linkForm.hidden = prefs.category !== 'link';
     refresh.hidden = prefs.category === 'link' || prefs.category === 'favorites';

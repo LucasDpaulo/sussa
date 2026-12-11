@@ -13,7 +13,7 @@ app.whenReady().then(async () => {
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['https://*/*'] }, (_, done) => done({ cancel: true }));
     const window = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } });
     const file = join(directory, 'catalog.html');
-    writeFileSync(file, '<body><div id="scene"></div><div id="now-favorite"></div><div id="youtube-slot"></div><style>dialog {height:400px;overflow:auto} #yt-grid {display:grid;grid-template-columns:repeat(3,1fr)} .yt-card {height:100px} img {display:none}</style></body>');
+    writeFileSync(file, `<!doctype html><link rel="stylesheet" href="${pathToFileURL(resolve('src/workspace.css')).href}"><body class="workspace"><div id="scene"></div><div id="now-favorite"></div><div id="youtube-slot"></div><style>.workspace #youtube-catalog {height:400px;max-height:none;width:700px} #yt-grid {display:grid;grid-template-columns:repeat(3,1fr)} .yt-card {height:100px} img {display:none}</style></body>`);
     await window.loadFile(file);
     console.log(await window.webContents.executeJavaScript(`(async () => {
       let fail = false;
@@ -38,7 +38,10 @@ app.whenReady().then(async () => {
       $('#open-youtube').click();
       await wait(()=>count()===30 && !$('#yt-more').disabled);
       const dialog = $('#youtube-catalog');
-      dialog.scrollTop = dialog.scrollHeight; dialog.dispatchEvent(new Event('scroll'));
+      const results = $('.yt-results');
+      const headerTop = dialog.querySelector('header').getBoundingClientRect().top;
+      results.scrollTop = results.scrollHeight;
+      if (!results.scrollTop || dialog.scrollTop || dialog.querySelector('header').getBoundingClientRect().top !== headerTop) throw Error('Unexpected scroll positions: '+[results.scrollTop,results.scrollHeight,results.clientHeight,dialog.scrollTop,headerTop,dialog.querySelector('header').getBoundingClientRect().top,getComputedStyle(dialog).display]);
       await wait(()=>count()===60);
       $('#yt-more').click();
       await wait(()=>count()===66 && $('#yt-more').disabled);
