@@ -169,14 +169,46 @@ export function initWorkspace({state, save, toast}) {
     handle.innerHTML=`<span>${labels[name]}${name==='hero'?'<span id="cycle-dots" class="cycle-dots" role="img"></span>':''}</span><span class="drag-dots" aria-hidden="true">⠿</span><button aria-label="Minimizar ${labels[name]}" title="Minimizar ${labels[name]}" class="close-button">${icon('minimize')}</button>`;
     panel.prepend(handle);
     handle.querySelector('button').onclick=()=>setOpen(name,false);
-    panel.addEventListener('pointerdown',()=>{panel.style.zIndex=(z+=2);positionGrip(panel);});
-    handle.addEventListener('pointerdown',e=>{
-      if(e.button!==0 || e.target.closest('button'))return;
-      e.preventDefault();dragging=true;wake();handle.setPointerCapture(e.pointerId);
-      const rect=panel.getBoundingClientRect(), startX=e.clientX, startY=e.clientY;
-      const move=event=>setPosition(panel,rect.left+event.clientX-startX,rect.top+event.clientY-startY);
-      const end=()=>{dragging=false;handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end);persistPosition(name,panel);wake();};
-      handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);
+    let suppressDragClick = false;
+    panel.addEventListener('click', event => {
+      if (!suppressDragClick || event.detail === 0) return;
+      suppressDragClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    panel.addEventListener('pointerdown', e => {
+      suppressDragClick = false;
+      panel.style.zIndex = (z += 2);
+      positionGrip(panel);
+      const target = e.target;
+      if (e.button !== 0 || !e.isPrimary || document.body.classList.contains('compact-mode')) return;
+      if (target.closest('button, a, input, textarea, select, label:not(.sound-row), summary, iframe, audio, video, [contenteditable], [popover], [role=slider], [role=button], [role=option], [draggable=true], .mode-tabs')) return;
+      e.preventDefault();
+      const {left, top} = panel.getBoundingClientRect();
+      const {clientX, clientY, pointerId} = e;
+      (target.closest('.sound-row') || panel).setPointerCapture(pointerId);
+      const move = event => {
+        if (event.pointerId !== pointerId) return;
+        const dx = event.clientX - clientX, dy = event.clientY - clientY;
+        if (!panel.classList.contains('panel-dragging') && Math.hypot(dx, dy) < 4) return;
+        panel.classList.add('panel-dragging');
+        dragging = true;
+        setPosition(panel, left + dx, top + dy);
+      };
+      const end = event => {
+        if (event.pointerId !== pointerId) return;
+        panel.removeEventListener('pointermove', move);
+        panel.removeEventListener('lostpointercapture', end);
+        if (panel.classList.contains('panel-dragging')) {
+          suppressDragClick = true;
+          panel.classList.remove('panel-dragging');
+          persistPosition(name, panel);
+          dragging = false;
+        }
+        wake();
+      };
+      panel.addEventListener('pointermove', move);
+      panel.addEventListener('lostpointercapture', end);
     });
     handle.addEventListener('keydown',e=>{const shifts={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]};if(!shifts[e.key]||e.target!==handle)return;e.preventDefault();const [dx,dy]=shifts[e.key];setPosition(panel,parseFloat(panel.style.left)+dx,parseFloat(panel.style.top)+dy);persistPosition(name,panel);});
     if(name==='player'){

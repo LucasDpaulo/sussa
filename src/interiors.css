@@ -726,7 +726,6 @@
 }
 
 .workspace[data-surface-style=glass2] :is(.floating-panel, dialog) :is(input, textarea)[placeholder] {
-  --glass-fill: rgb(18 21 27 / 56%);
   color: white;
 }
 .workspace[data-surface-style=glass2] :is(.floating-panel, dialog) :is(input, textarea)[placeholder]::placeholder {

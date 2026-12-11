@@ -15,6 +15,11 @@ uniform vec2 crop;
 out vec4 pixel;
 void main() {
   vec2 p = (uv - vec2(.58,.5)) * crop + vec2(.58,.5);
+  // O horizonte e a areia percorrem distâncias diferentes. As laterais
+  // permanecem dentro da textura mesmo no ponto mais distante do percurso.
+  float layer = smoothstep(.20, .84, p.y);
+  float travel = mix(.09*sin(time*.075), .15*sin(time*.095 + .65), layer);
+  p.x += sin(3.14159*p.x) * travel;
   float x = p.x;
   float farRidge = .50 - .11*sin(5.7*x-.35) - .35*x + .055*sin(11.*x);
   float nearRidge = .69 + .17*sin(4.5*x+.15) + .10*sin(8.*x+.4) - .27*x;
@@ -22,15 +27,21 @@ void main() {
   float near = smoothstep(nearRidge-.09, nearRidge+.07, p.y);
   float swell = sin(8.*x-time*.32) + .38*sin(15.*x+time*.23);
   float drift = sin(6.*x+time*.21) + .32*cos(12.*x-time*.29);
-  p.y += sand * mix(.014*drift, .024*swell, near);
-  p.x += sand * mix(.009*sin(time*.18+x*5.), .017*sin(time*.25+x*7.), near);
+  p.y += sin(3.14159*p.y) * sand * mix(.023*drift, .035*swell, near);
+
   vec3 color = texture(landscape, p).rgb;
   // Finas ondulações de areia acompanham o relevo e a luz rasante.
   float depth = p.y - nearRidge;
   float relief = exp(-abs(depth-.065)*10.) * smoothstep(.004,.04,depth);
   float ripples = sin(depth*530. + x*24. + 1.8*sin(x*17.+time*.26) - time*.32);
   color += vec3(.013,.019,.020) * relief * ripples;
-  pixel = vec4(color,1.);
+  // Varia a matiz da luz sem apagar o contraste dos grãos de areia.
+  float hue = .36*sin(time*.073 + 1.5*x) + .15*sin(time*.11 - 2.0*p.y);
+  vec3 axis = vec3(.57735027);
+  vec3 tinted = color*cos(hue) + cross(axis,color)*sin(hue)
+              + axis*dot(axis,color)*(1.0-cos(hue));
+  tinted += dot(color-tinted, vec3(.2126,.7152,.0722));
+  pixel = vec4(clamp(tinted,0.0,1.0),1.);
 }`;
 
 function createRenderer(canvas, image, gl) {

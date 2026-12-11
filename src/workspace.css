@@ -20,7 +20,10 @@ body.workspace,html:has(body.workspace){height:100%;overflow:hidden;background:#
 .workspace #workspace-ui>.floating-panel>:not(.workspace-card-surface):not(.window-handle):not(.sr-only){margin:16px 18px}
 .workspace #workspace-ui>.floating-panel>.panel-content{margin:18px}
 .workspace .window-handle{position:sticky;top:0;z-index:2;min-height:42px;display:flex;align-items:center;gap:14px;padding:6px 12px 6px 18px;border-bottom:1px solid #4d525a;background:#262c34;cursor:grab;touch-action:none;user-select:none;font-size:12px}
-.workspace .window-handle:active{cursor:grabbing}
+.workspace:not(.compact-mode) .floating-panel{user-select:none}
+.workspace:not(.compact-mode) .floating-panel :is(input,textarea,[contenteditable=true]){user-select:text}
+.workspace:not(.compact-mode) .floating-panel :is(.empty,.media-empty,#notes-empty,#clock,.stats-summary,.streak-summary,.sound-row>span,.sound-row>output){cursor:grab;touch-action:none}
+.workspace .window-handle:active,.workspace .floating-panel.panel-dragging{cursor:grabbing}
 .workspace .window-handle:focus-visible{outline:2px solid #f49b83;outline-offset:-3px}
 .window-handle .drag-dots{color:#9fa4ac;font-size:20px;line-height:1}
 .window-handle button{margin-left:auto;background:transparent;border:0;padding:0 8px;font-size:22px;line-height:25px;border-radius:4px}
