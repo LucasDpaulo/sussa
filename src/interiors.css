@@ -555,6 +555,7 @@
   color: #f4f6fa;
   text-shadow: none;
 }
+#stats-room-glass-select { --glass-trigger-rim-light: .72; }
 .workspace .glass-select-control [data-glass-host]:active {transform: none}
 .glass-select-control [data-glass-host] > svg {width: 16px; height: 16px; opacity: .6}
 .workspace [data-glass-popup][data-glass-skip] {
@@ -638,6 +639,7 @@
     position: absolute;
     inset: 0;
     padding: 1.5px;
+    opacity: var(--glass-trigger-rim-light, 1);
     z-index: 1;
     border-radius: inherit;
     background: radial-gradient(ellipse 76% 140% at var(--rim-x, -100%) var(--rim-y, 50%), white 30%, transparent 100%);

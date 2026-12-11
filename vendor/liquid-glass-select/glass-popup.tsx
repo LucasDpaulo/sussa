@@ -328,6 +328,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   /** The surface's own tint colour: Card's, or the control's on a control painted in its own colour. */
   let cardTint: Rgb = [1, 1, 1]
   /** The glass reads as light (dark text on it, a black hairline) or dark. */
+  let triggerRimLight = 1
   let lightTone = true
   let panelRadius = 24
 
@@ -856,7 +857,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: CARD.bendCurve, bendDepth: CARD.bendDepth, saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      tune: { bendCurve: CARD.bendCurve, bendDepth: CARD.bendDepth, saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card, rim: s.blob ? 1 : triggerRimLight },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
       fillOpacity: s.c || pressed ? 0.44 : 0.24,
       border: [1, 1, 1],
@@ -999,6 +1000,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
 
   const readColours = () => {
     if (!host || !engine) return
+    triggerRimLight = Number(getComputedStyle(host).getPropertyValue('--glass-trigger-rim-light').trim() || 1)
     const s = engine.resolveColor(surfaceColorOf(host.parentElement))
     surface = [s[0], s[1], s[2]]
     let light = 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2] > 0.5
