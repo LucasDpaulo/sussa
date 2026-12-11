@@ -1,4 +1,5 @@
 import { initLocalBackground } from './local-background.js';
+import { initDunas } from './dunas.js';
 import { initPanelGlass } from './panel-glass.js';
 import { initLiquidGlass } from './liquid-glass.js';
 import { embedUrl } from './core.js';
@@ -14,7 +15,7 @@ const labels = { hero:'Pomodoro', tasks:'Tarefas', notes:'Notas', sound:'Sons', 
 
 export function initWorkspace({state, save, toast}) {
   document.body.classList.add('workspace');
-  const preferences = state.workspace = { surfaceStyle:'solid', autoHide:true, hideAfter:5, scene:'forest', videoUrl:'', backgroundVolume:0, positions:{}, sizes:{}, open:['hero'], ...state.workspace };
+  const preferences = state.workspace = { surfaceStyle:'glass2', autoHide:true, hideAfter:5, scene:'colors', videoUrl:'', backgroundVolume:0, positions:{}, sizes:{}, open:['hero'], ...state.workspace };
   preferences.surfaceStyle = ['solid','glass','glass2'].includes(preferences.surfaceStyle) ? preferences.surfaceStyle : 'solid';
   document.body.dataset.surfaceStyle = preferences.surfaceStyle;
   preferences.sizes = preferences.sizes?.player ? { player: preferences.sizes.player } : {};
@@ -62,7 +63,8 @@ export function initWorkspace({state, save, toast}) {
   });
   const timerRoom = document.createElement('span'); timerRoom.id='timer-room'; timerRoom.className='sr-only';hero.append(timerRoom);
 
-  document.body.insertAdjacentHTML('afterbegin', `<div id="scene" aria-hidden="true"><div id="scene-image"></div><div id="scene-youtube" hidden></div></div>`);
+  document.body.insertAdjacentHTML('afterbegin', `<div id="scene" aria-hidden="true"><div id="scene-image"></div><div id="scene-colors" hidden><img src="assets/dunas.webp" alt=""></div><div id="scene-youtube" hidden></div></div>`);
+  initDunas($('#scene-colors'));
   const bar = document.createElement('div');bar.id='workspace-bar';bar.className='workspace-chrome';
   bar.innerHTML = `<div class="top-group"><span class="workspace-name">◌ Sussa</span><label class="room-select-label">Sala <select id="workspace-room" aria-label="Sala de foco"><option value="study">Estudos</option><option value="work">Trabalho</option></select></label><button id="stats-shortcut" aria-label="Abrir estatísticas" aria-controls="viewport-1-winner-stats"><span id="focus-count">0</span><span aria-hidden="true">🔥</span></button></div><div class="top-group"><button id="fullscreen" aria-label="Tela cheia" title="Tela cheia">⛶</button><button id="appearance" aria-label="Aparência" title="Aparência e modo foco">⚙</button></div>`;
   document.body.append(bar);
@@ -72,7 +74,7 @@ export function initWorkspace({state, save, toast}) {
   nav.innerHTML=Object.keys(labels).map(name=>`<button data-panel="${name}" aria-controls="viewport-1-winner-${name}" aria-expanded="false"><span>${icon(name)}</span>${labels[name]}</button>`).join('');
 
   const spaces=document.createElement('div');spaces.id='viewport-1-winner-spaces';
-  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha um vídeo ou uma imagem para o fundo. O vídeo é controlado pela barra no rodapé da tela.</p><div id="youtube-slot"></div><button id="choose-background" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><input id="background-file" type="file" accept="image/*" hidden><div id="scene-now" hidden><span>Tocando agora</span><b></b><small></small><div id="now-favorite"></div></div><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
+  spaces.innerHTML=`<div class="panel-content"><h2>Seu ambiente</h2><p class="hint">Escolha Dunas, uma imagem ou um vídeo para o fundo. O vídeo é controlado pela barra no rodapé da tela.</p><button type="button" id="choose-colors" aria-pressed="false">Dunas</button><div id="youtube-slot"></div><button id="choose-background" type="button" title="Escolha uma imagem ou arraste-a para este painel">Escolher imagem do computador</button><input id="background-file" type="file" accept="image/*" hidden><div id="scene-now" hidden><span>Tocando agora</span><b></b><small></small><div id="now-favorite"></div></div><p id="scene-status" role="status"></p><small>Foto: <a href="https://unsplash.com/photos/a-dirt-path-in-the-middle-of-a-forest-GJJdGDsoomU" target="_blank" rel="noopener">Anton Sobotyak / Unsplash ↗</a></small></div>`;
   root.append(spaces);
   const settings=$('#settings');
   settings.innerHTML=`<header><h2>Aparência e foco</h2><button data-close aria-label="Fechar">×</button></header><p>Escolha o acabamento dos painéis e controles.</p><label>Visual<select id="surface-style"><option value="solid">Sólido</option><option value="glass">Glass</option><option value="glass2">Glass 2.0</option></select></label><label>Ocultar barras<input id="auto-hide" type="checkbox" ${preferences.autoHide?'checked':''}></label><label>Tempo de espera (s)<input id="hide-after" type="number" min="2" max="120" value="${preferences.hideAfter}"></label><p class="hint">As barras superior e lateral somem após a espera. Os painéis abertos continuam visíveis. Mova o mouse, toque na tela ou pressione uma tecla para mostrar as barras novamente.</p><button id="reset-layout">Restaurar posições</button><hr><button id="notify">Ativar notificações</button>`;
@@ -210,7 +212,7 @@ export function initWorkspace({state, save, toast}) {
   // Fundos: vídeo do YouTube (catálogo), trilha na floresta ou fundo neutro. Os dois últimos funcionam sem internet.
   const image=$('#scene-image'),youtube=$('#scene-youtube');
   delete preferences.stillScene;
-  if(!['forest','neutral','youtube','local'].includes(preferences.scene)||(preferences.scene==='youtube'&&!embedUrl(preferences.videoUrl)))preferences.scene='forest';
+  if(!['colors','forest','neutral','youtube','local'].includes(preferences.scene)||(preferences.scene==='youtube'&&!embedUrl(preferences.videoUrl)))preferences.scene='colors';
   // O player do YouTube aceita comandos por postMessage quando carregado com enablejsapi=1.
   function youtubeCommand(func,args=[]){youtube.querySelector('iframe')?.contentWindow?.postMessage(JSON.stringify({event:'command',func,args}),'https://www.youtube-nocookie.com');}
   function youtubeVolume(){if(preferences.backgroundVolume>0){youtubeCommand('unMute');youtubeCommand('setVolume',[preferences.backgroundVolume]);}else youtubeCommand('mute');}
@@ -221,12 +223,21 @@ export function initWorkspace({state, save, toast}) {
     now.querySelector('small').textContent=preferences.videoChannel || '';
     sceneBar?.update();
   }
+  $('#choose-colors').onclick = () => {
+    preferences.scene = 'colors';
+    save();
+    applyScene();
+  };
   let localUrl;
   function applyScene(){
     image.style.backgroundImage = preferences.scene === 'local' && localUrl ? 'url("' + localUrl + '")' : '';
     image.dataset.localUrl = preferences.scene === 'local' ? localUrl || '' : '';
+    const colors = preferences.scene === 'colors';
+    $('#scene-colors').hidden = !colors;
+    $('#choose-colors').setAttribute('aria-pressed', String(colors));
+    document.body.dataset.scene = preferences.scene;
     sceneBar?.listen(null);
-    youtube.hidden=true;youtube.replaceChildren();image.hidden=false;image.classList.toggle('neutral',preferences.scene==='neutral');$('#scene-status').textContent='';
+    youtube.hidden=true;youtube.replaceChildren();image.hidden=colors;image.classList.toggle('neutral',preferences.scene==='neutral');$('#scene-status').textContent='';
     if(preferences.scene==='youtube'){
       const url=embedUrl(preferences.videoUrl),id=url.split('/').at(-1),iframe=document.createElement('iframe');
       youtubePaused=false;iframe.title='Vídeo de fundo';iframe.allow='autoplay; encrypted-media';iframe.tabIndex=-1;
@@ -266,19 +277,23 @@ export function initWorkspace({state, save, toast}) {
   const visibleCards = new Set();
   const mountedCards = new Map();
   const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let liveCards = false;
   async function syncCards() {
+    const live = preferences.scene === 'colors' && !reducedMotion.matches;
     const enabled = () => document.body.dataset.surfaceStyle === 'glass2' &&
       !document.body.classList.contains('compact-mode') && !reducedTransparency.matches;
     for (const [host, unmount] of mountedCards) {
-      if (enabled() && visibleCards.has(host)) continue;
+      if (enabled() && live === liveCards && visibleCards.has(host)) continue;
       unmount();
       mountedCards.delete(host);
     }
+    liveCards = live;
     if (!enabled() || !visibleCards.size) return;
     const { mountWorkspaceCard } = await import('./vendor/liquid-glass-select.js');
     if (!enabled()) return;
     for (const host of visibleCards) {
-      if (!mountedCards.has(host)) mountedCards.set(host, mountWorkspaceCard(host));
+      if (!mountedCards.has(host)) mountedCards.set(host, mountWorkspaceCard(host, liveCards));
     }
   }
   const cardVisibility = new IntersectionObserver(entries => {
@@ -289,8 +304,9 @@ export function initWorkspace({state, save, toast}) {
     syncCards();
   });
   cardHosts.forEach(host => cardVisibility.observe(host));
-  new MutationObserver(syncCards).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-surface-style']});
+  new MutationObserver(syncCards).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-surface-style', 'data-scene']});
   reducedTransparency.addEventListener('change', syncCards);
+  reducedMotion.addEventListener('change', syncCards);
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
     if(config.open){closeConfig();config.querySelector('summary').focus();return;}

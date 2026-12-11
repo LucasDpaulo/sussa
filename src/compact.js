@@ -27,7 +27,7 @@ export function initCompact({ toast, state }) {
     if (!active) return;
     const prefs = state.workspace;
     syncVideoControl();
-    title.textContent = prefs.scene === 'youtube' ? prefs.videoTitle || 'YouTube' : prefs.scene === 'local' ? 'Imagem do computador' : prefs.scene === 'forest' ? 'Trilha na floresta' : 'Fundo neutro';
+    title.textContent = prefs.scene === 'youtube' ? prefs.videoTitle || 'YouTube' : prefs.scene === 'local' ? 'Imagem do computador' : prefs.scene === 'colors' ? 'Dunas' : prefs.scene === 'forest' ? 'Trilha na floresta' : 'Fundo neutro';
     subtitle.textContent = `${{focus:'Foco',short:'Pausa curta',long:'Pausa longa'}[state.mode]} · ${state.room === 'work' ? 'Trabalho' : 'Estudos'}`;
   }
 

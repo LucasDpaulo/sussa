@@ -5,6 +5,9 @@ body.workspace,html:has(body.workspace){height:100%;overflow:hidden;background:#
 #scene{position:fixed;inset:0;z-index:0;background:#151a20;overflow:hidden}
 #scene-image,#scene-video,#scene-youtube{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #scene-image{background:url('/assets/forest-trail.webp') center/cover no-repeat}
+#scene-colors{position:absolute;inset:0;overflow:hidden;background:#192640}
+#scene-colors :is(img,canvas){position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:58% center}
+#choose-colors[aria-pressed=true]{border-color:var(--detail-blue);box-shadow:inset 0 0 0 1px var(--detail-blue)}
 #scene-image.neutral{background-image:radial-gradient(at 70% 0%,#4a515e,#1c2129)}
 #scene-youtube{pointer-events:none;overflow:hidden}
 #scene-youtube iframe{position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw);transform:translate(-50%,-50%);border:0;pointer-events:none}

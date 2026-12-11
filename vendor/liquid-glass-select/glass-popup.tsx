@@ -1489,7 +1489,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       visible: el.hasAttribute('data-open'),
       // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
       choices: grows,
-      step: () => moving,
+      step: (_dt, still) => moving || (!still && view.visible && isOpen() && document.body.dataset.scene === 'colors'),
       lens: (refresh) => {
         if (refresh) readColours()
         const s = shape()

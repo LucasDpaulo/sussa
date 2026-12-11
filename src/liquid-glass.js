@@ -157,6 +157,7 @@ export function initLiquidGlass() {
         document.body.dataset.liquidEngine = 'youtube-fallback';
         return;
       }
+      if (document.body.dataset.scene === 'colors') return;
       const sources = [...document.querySelectorAll(targets)].filter(source => {
         const rect = source.getBoundingClientRect();
         if (!rect.width || !rect.height || source.closest('[hidden]')) return false;

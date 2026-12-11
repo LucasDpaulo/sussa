@@ -44,7 +44,7 @@ export function mountGlassSelect(host: HTMLElement, select: HTMLSelectElement, l
   };
 }
 
-export function mountWorkspaceCard(panel: HTMLElement) {
+export function mountWorkspaceCard(panel: HTMLElement, live = false) {
   const host = document.createElement('div');
   host.className = 'workspace-card-surface';
   host.setAttribute('aria-hidden', 'true');
@@ -56,7 +56,7 @@ export function mountWorkspaceCard(panel: HTMLElement) {
   panel.prepend(host);
   const root = createRoot(host);
   root.render(
-    <GlassCard className="workspace-card" tint={tint} blur={blur}
+    <GlassCard live={live} className="workspace-card" tint={tint} blur={blur}
       optics={{ frostEdge: 3 / blur }} />
   );
   return () => {
