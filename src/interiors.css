@@ -681,16 +681,20 @@
   height: 100%;
   border-radius: inherit;
 }
-.workspace-card:not([data-glass-ready]) {
-  background: rgb(40 40 40 / 14%);
-  backdrop-filter: blur(3px) saturate(1.5);
+/* O iframe do YouTube só expõe a imagem ao filtro nativo do navegador. */
+.workspace-card:not([data-glass-ready]),
+.workspace:has(#scene-youtube:not([hidden])) .workspace-card-surface {
+  background: rgb(40 40 40 / var(--glass-card-tint-dark));
+  backdrop-filter: blur(var(--glass-card-blur)) saturate(1.5);
+  box-shadow: inset 0 0 0 0.95px rgb(255 255 255 / 45%),
+    0 0 0 0.1px rgb(0 0 0 / 17%),
+    0 16.5px 36px rgb(0 0 0 / 8%), 0 26.4px 56px rgb(0 0 0 / 8%);
 }
 .workspace:has(#scene-youtube:not([hidden])) .workspace-card-surface {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
-  backdrop-filter: blur(3px) saturate(1.5) var(--panel-refraction, brightness(1));
+  backdrop-filter: var(--card-refraction, blur(var(--glass-card-blur))) saturate(1.5);
 }
-.workspace:has(#scene-youtube:not([hidden])) .workspace-card > canvas {
-  filter: opacity(.20);
+.workspace:has(#scene-youtube:not([hidden])) .workspace-card {
+  display: none;
 }
 
 .workspace[data-surface-style=glass2]:not(.compact-mode) {

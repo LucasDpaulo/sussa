@@ -49,9 +49,16 @@ export function mountWorkspaceCard(panel: HTMLElement) {
   host.className = 'workspace-card-surface';
   host.setAttribute('aria-hidden', 'true');
   host.dataset.glassSkip = '';
+  const tint = 0.30;
+  const blur = 7;
+  host.style.setProperty('--glass-card-tint-dark', `${tint * 100}%`);
+  host.style.setProperty('--glass-card-blur', `${blur}px`);
   panel.prepend(host);
   const root = createRoot(host);
-  root.render(<GlassCard className="workspace-card" tint={0.14} />);
+  root.render(
+    <GlassCard className="workspace-card" tint={tint} blur={blur}
+      optics={{ frostEdge: 3 / blur }} />
+  );
   return () => {
     root.unmount();
     host.remove();

@@ -1,13 +1,11 @@
 // Red and green encode the horizontal and vertical offsets of a convex lens with a rounded rim.
-function lensMap(width, height, radius) {
+function lensMap(width, height, radius, rim, radial = false) {
   const canvas = document.createElement('canvas');
   const scale = Math.min(.5, 512 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d');
   const image = ctx.createImageData(canvas.width, canvas.height);
-  const rim = Math.min(26, width / 5, height / 5);
-  const lipWidth = Math.min(12, rim);
   for (let y = 0; y < canvas.height; y++) {
     for (let x = 0; x < canvas.width; x++) {
       const dx = (x + .5) * width / canvas.width - width / 2;
@@ -16,6 +14,18 @@ function lensMap(width, height, radius) {
       const qy = Math.abs(dy) - height / 2 + radius;
       const corner = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
       const depth = radius - corner - Math.min(Math.max(qx, qy), 0);
+      const i = 4 * (y * canvas.width + x);
+      if (radial) {
+        // A borda comprime uma faixa da cena em direção ao centro do card.
+        const distance = Math.max(1, Math.hypot(dx, dy));
+        const t = Math.max(0, 1 - Math.max(0, depth) / rim);
+        const reach = t ** 12;
+        image.data[i] = 128 - 127 * dx / distance * reach;
+        image.data[i + 1] = 128 - 127 * dy / distance * reach;
+        image.data[i + 2] = 255 * t ** 4;
+        image.data[i + 3] = 255;
+        continue;
+      }
       const bend = Math.max(0, 1 - Math.max(0, depth) / rim) ** 2;
       const nx = corner ? Math.max(0, qx) / corner : Number(qx >= qy);
       const ny = corner ? Math.max(0, qy) / corner : Number(qy > qx);
@@ -25,11 +35,10 @@ function lensMap(width, height, radius) {
       const curvature = .92 * (1 - .48 * u * u) * (1 - .48 * v * v);
       const lensX = u * curvature;
       const lensY = v * curvature;
-      const i = 4 * (y * canvas.width + x);
       image.data[i] = 128 - 126 * (lensX * (1 - bend) + bend * nx * Math.sign(dx));
       image.data[i + 1] = 128 - 126 * (lensY * (1 - bend) + bend * ny * Math.sign(dy));
       // Blue masks the outer lip for the stronger, edge-only refraction.
-      const lip = Math.max(0, Math.min(1, 1 - depth / lipWidth));
+      const lip = Math.max(0, Math.min(1, 1 - depth / rim));
       image.data[i + 2] = 255 * lip * lip * (3 - 2 * lip);
       image.data[i + 3] = 255;
     }
@@ -72,13 +81,32 @@ export function initPanelGlass() {
         // Nos cards sobre vídeo, só a borda deve desviar o fundo.
         filter.innerHTML = `
           <feImage preserveAspectRatio="none" result="rim"/>
-          <feDisplacementMap in="SourceGraphic" in2="rim" scale="30" xChannelSelector="R" yChannelSelector="G" result="edge"/>
+          <feDisplacementMap in="SourceGraphic" in2="rim" scale="52" xChannelSelector="R" yChannelSelector="G" result="edge"/>
           <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="lip"/>
           <feComposite in="edge" in2="lip" operator="in" result="edgeOnly"/>
           <feComposite in="edgeOnly" in2="SourceGraphic" operator="over"/>`;
         defs.append(filter);
+
+        // O desfoque da borda suaviza a cena já refratada.
+        const cardFilter = filter.cloneNode(false);
+        cardFilter.id = id + '-card';
+        cardFilter.innerHTML = `
+          <feImage preserveAspectRatio="none" result="rim"/>
+          <feDisplacementMap in="SourceGraphic" in2="rim" xChannelSelector="R" yChannelSelector="G" result="bent"/>
+          <feGaussianBlur in="bent" stdDeviation="3" edgeMode="duplicate" result="edge"/>
+          <feGaussianBlur in="SourceGraphic" stdDeviation="7" edgeMode="duplicate" result="center"/>
+          <feColorMatrix in="rim" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="lip"/>
+          <feComposite in="edge" in2="lip" operator="in" result="edgeOnly"/>
+          <feComposite in="edgeOnly" in2="center" operator="over"/>`;
+        defs.append(cardFilter);
+        target.style.setProperty('--card-refraction', 'url(#' + cardFilter.id + ')');
       }
-      filter.firstElementChild.setAttribute('href', lensMap(width, height, radius));
+      const rim = Math.min(42, width / 5, height / 5);
+      const map = lensMap(width, height, radius, rim);
+      filter.firstElementChild.setAttribute('href', map);
+      const cardFilter = defs.querySelector('#' + id + '-card');
+      cardFilter.firstElementChild.setAttribute('href', lensMap(width, height, radius, Math.min(width, height) * .35, true));
+      cardFilter.querySelector('feDisplacementMap').setAttribute('scale', rim * 1.1);
       target.style.setProperty('--panel-refraction', 'url(#' + id + ')');
     }
   });
