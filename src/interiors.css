@@ -226,7 +226,7 @@
   color:var(--text);
   font-weight:500;
 }
-.workspace[data-surface-style^=glass] #timer-config #settings-form :is(input[type=number],.room-menu-trigger,button){
+.workspace[data-surface-style^=glass] #timer-config #settings-form :is(input[type=number],.room-menu-trigger,button:where(:not([data-slot=select-trigger]))){
   color:#fff;
   border-color:#ffffff60;
   font-weight:600;
@@ -532,7 +532,7 @@
 
 .workspace .room-menu-trigger[hidden], .workspace .glass-select-control[hidden] {display: none !important}
 .workspace #timer-config :is(.duration-settings, .alarm-settings) > label:has(.glass-select-control:not([hidden])) {
-  grid-template-columns: minmax(0, 1fr) min(236px, 60%);
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
 }
 .glass-select-control [data-slot="select-label"] {
   position: absolute;
@@ -549,9 +549,11 @@
   width: 100%;
   min-height: 39px;
   border-radius: 999px;
-  padding-inline: 14px;
+  padding: 7px 14px;
   background: #ffffff15;
-  font-size: 13px;
+  font: 500 13px/1.4 var(--ui-font);
+  color: #f4f6fa;
+  text-shadow: none;
 }
 .workspace .glass-select-control [data-glass-host]:active {transform: none}
 .glass-select-control [data-glass-host] > svg {width: 16px; height: 16px; opacity: .6}
@@ -578,6 +580,8 @@
   display: flex;
   align-items: center;
   min-height: 40px;
+  font: 500 13px/1.4 var(--ui-font);
+  text-shadow: none;
   padding-inline: 14px;
   border-radius: 16px;
   cursor: pointer;

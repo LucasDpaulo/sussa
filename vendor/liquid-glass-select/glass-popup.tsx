@@ -742,7 +742,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     // label is still there to lie on the glass. Once the label has gone and the glass is the card's,
     // the surface's canvas draws it whole and the control's rests.
     const whole = !!grown && card >= 0.999 && t >= MENU.labelTo
-    return { a, c, sc, stretch, seam, body, blob, t, flow, card, out, sway, ride, lit, edge, morph, grow: grown, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined }
+    return { a, c, sc, stretch, seam, body, blob, t, card, out, sway, ride, lit, edge, morph, grow: grown, onPanel, parted: grows ? whole : morphs ? !!blob && card >= 0.999 : card > 0 && !joined }
   }
   // One measurement per frame. Both canvases draw the same shape, and each writes styles as
   // it draws: a second measurement after those writes would lay the page out again.
@@ -856,7 +856,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       shadowOffset: 22 * lerp(0.5, 1, s.t),
       strength: 1 - card,
       // (Only the surface is frosted, so its rim's frost can be set for the whole lens.)
-      tune: { bendCurve: lerp(CARD.bendCurve, 2, s.flow), bendDepth: lerp(CARD.bendDepth, 2.6, s.flow), saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card },
+      tune: { bendCurve: CARD.bendCurve, bendDepth: CARD.bendDepth, saturation: CARD.saturation, frostEdge: CARD.frostEdge, fresnel: 1 - card },
       color: card > 0 ? mixRgb(tint, cardTint, card) : tint,
       fillOpacity: s.c || pressed ? 0.44 : 0.24,
       border: [1, 1, 1],
@@ -1263,7 +1263,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const snap = still || (now !== wasOpen && byKey)
         wasOpen = now
         // The popup first: the control's swell reads where it has got to.
-        const morphing = advance(dt, snap)
+        const morphing = advance(dt * 1.15, snap)
         return stepSwell(dt, snap) || morphing
       },
       lens: (refresh) => {
@@ -1517,7 +1517,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
             `${(by - s.blob.hy - c.top - s.edge.top).toFixed(1)}px ${(c.right - bx - s.blob.hx - s.edge.left).toFixed(1)}px ${(c.bottom - by - s.blob.hy - s.edge.top).toFixed(1)}px ${(bx - s.blob.hx - c.left - s.edge.left).toFixed(1)}px`,
           )
           write(cardShadow, 'border-radius', `${s.blob.r.toFixed(1)}px`)
-          write(cardShadow, 'opacity', s.parted ? s.out.toFixed(3) : '0')
+          write(cardShadow, 'opacity', s.out.toFixed(3))
         }
         // Parted, this canvas (above the control) draws the card alone: a control thrown past its
         // own box by the jolt must not show up here, on top of its glass.
