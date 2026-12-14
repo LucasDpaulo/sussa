@@ -730,6 +730,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           blob: Math.max(pressLight?.blob ?? 0, flow),
         }
       : pressLight
+    // A translucent video overlay needs only a soft highlight to keep the label readable.
+    if (lit && document.body.dataset.scene === 'youtube') lit.amount = Math.min(0.4, lit.amount * 0.12)
     // Borders, read here with the rest: after this, a frame only writes.
     const edge = { hostLeft: host.clientLeft, hostTop: host.clientTop, left: content?.clientLeft ?? 0, top: content?.clientTop ?? 0 }
     // Once the surface's canvas has drawn, it carries the whole body: the control's own canvas rests.

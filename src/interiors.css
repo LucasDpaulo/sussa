@@ -383,6 +383,12 @@
 .workspace[data-surface-style=glass2] #youtube-catalog{border-radius:28px}
 .workspace #viewport-1-winner-spaces :is(#open-youtube,#choose-background,#choose-colors){width:100%;min-height:40px;box-sizing:border-box;margin:6px 0}
 .workspace-button-lens { display: contents; }
+@media not (prefers-reduced-transparency: reduce) {
+  .workspace[data-surface-style=glass2] #viewport-1-winner-spaces
+    :is(#open-youtube, #choose-background, #choose-colors) .workspace-button-lens > canvas {
+    opacity: .8;
+  }
+}
 .workspace[data-surface-style=glass2]:not(.compact-mode) .workspace-glass-button {
   position: relative;
   isolation: isolate;
@@ -713,11 +719,16 @@
 
 /* O navegador refrata o vídeo. O canvas transparente mantém a luz e a cor do vidro. */
 @media not (prefers-reduced-transparency: reduce) {
-  .workspace[data-scene=youtube][data-surface-style=glass2] .workspace-card-surface:has(> [data-glass-ready]) {
-    backdrop-filter: var(--card-refraction, blur(var(--glass-card-blur))) saturate(1.5);
+  /* A opacidade animada isola os filhos do vídeo. A própria janela deve filtrá-lo. */
+  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
+    :is(#workspace-ui > .floating-panel, #workspace-ui > #viewport-1-winner-nav, .top-group, dialog, #scene-bar) {
+    backdrop-filter: var(--card-refraction, blur(7px)) saturate(1.5) !important;
+  }
+  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode) .workspace-card:not([data-glass-ready]) {
+    backdrop-filter: none;
   }
   .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
-    :is(.workspace-glass-button, .glass-select-control [aria-expanded=false])[data-glass-ready] {
+    :is(.workspace-glass-button, .glass-select-control [aria-expanded])[data-glass-ready] {
     backdrop-filter: blur(1px) saturate(1.15) !important;
   }
 }

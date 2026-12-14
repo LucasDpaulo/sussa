@@ -2465,8 +2465,10 @@ function createEngine(): GlassEngine | null {
     // Nothing is asked of the GPU until this frame is known to differ from the one on the canvas:
     // the layers are painted here, on plain 2D canvases, and put into their textures at the end.
     const unit = m.unit
+    // The trigger and popup split a single lens across two canvases while opening.
     const videoGlass = document.body.dataset.scene === 'youtube' && m.refraction &&
-      v.canvas.closest('.workspace-card, .workspace-button-lens, .glass-select-control [aria-expanded="false"]')
+      (v.canvas.closest('.workspace-card, .workspace-button-lens, .glass-select-control [aria-expanded]') ||
+        v.canvas.parentElement?.hasAttribute('data-glass-popup'))
     const r = videoGlass ? undefined : m.refraction
     /** The layers are the ones this view was last drawn with. */
     let fresh = true
