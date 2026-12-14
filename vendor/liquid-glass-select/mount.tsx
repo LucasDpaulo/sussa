@@ -1,3 +1,4 @@
+export { MORPH, stepSpring, smooth } from './engine';
 export { mountSlider } from './controls/slider';
 import { createRoot } from 'react-dom/client';
 import { GlassLayer } from './glass-layer';

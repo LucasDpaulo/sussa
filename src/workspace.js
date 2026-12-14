@@ -5,7 +5,8 @@ import { embedUrl } from './core.js';
 import { initYouTubeCatalog } from './youtube.js';
 import { initSceneBar } from './scene-bar.js';
 import { initCompact } from './compact.js';
-import { transitionSurface, initDialogs, initContextHelp, initRoomMenu, icon } from './interface.js';
+import { panelAnchor, panelPosition } from './panel-layout.js';
+import { transitionSurface, transitionPanel, finishPanelMotion, initDialogs, initContextHelp, initRoomMenu, icon } from './interface.js';
 
 const $ = s => document.querySelector(s);
 const labels = { hero:'Pomodoro', tasks:'Tarefas', notes:'Notas', sound:'Sons', player:'Mídia', stats:'Estatísticas', spaces:'Ambientes' };
@@ -54,11 +55,11 @@ export function initWorkspace({state, save, toast}) {
       } else closeConfig();
     }
   });
-  settingsForm.addEventListener('submit', () => { closeConfig(); clampPanel(hero); wake(); });
+  settingsForm.addEventListener('submit', () => { closeConfig(); restorePosition(hero); wake(); });
   config.addEventListener('toggle', () => {
     if(config.open && document.body.dataset.surfaceStyle === 'glass2') transitionSurface(settingsForm, true, undefined, configTrigger);
     if(config.open){for(const [mode,value] of Object.entries(state.durations))settingsForm.elements[mode].value=value;settingsForm.dispatchEvent(new Event('settings:open'));}
-    clampPanel(hero); wake();
+    restorePosition(hero); wake();
   });
   const timerRoom = document.createElement('span'); timerRoom.id='timer-room'; timerRoom.className='sr-only';hero.append(timerRoom);
 
@@ -139,7 +140,7 @@ export function initWorkspace({state, save, toast}) {
     const rect=panel.getBoundingClientRect();
     grip.style.left=`${rect.right-27}px`;grip.style.top=`${rect.bottom-27}px`;
     grip.style.zIndex=Number(panel.style.zIndex||20)+1;
-    grip.hidden=panel.hidden||panel.dataset.open!=='true';
+    grip.hidden=panel.hidden||panel.dataset.open!=='true'||panel.hasAttribute('data-unfolding');
   }
   function resizePanel(panel,width,height){
     const x=parseFloat(panel.style.left)||8,y=parseFloat(panel.style.top)||74;
@@ -148,22 +149,50 @@ export function initWorkspace({state, save, toast}) {
     panel.style.setProperty('height',`${Math.min(maxHeight,Math.max(panel.dataset.window==='hero'?170:240,height))}px`,'important');
     panel.classList.add('user-sized');positionGrip(panel);
   }
-  function setPosition(panel,x,y){
-    const left=Math.max(8,Math.min(x,innerWidth-panel.offsetWidth-8));
-    const top=Math.max(64,Math.min(y,innerHeight-Math.min(panel.offsetHeight,innerHeight-72)-8));
-    panel.style.left=`${left}px`;panel.style.top=`${top}px`;positionGrip(panel);
+  function applyAnchor(panel, anchor){
+    const point = panelPosition(anchor, panel.offsetWidth, panel.offsetHeight, innerWidth, innerHeight);
+    panel.style.left = point.x + 'px';
+    panel.style.top = point.y + 'px';
+    positionGrip(panel);
   }
-  function clampPanel(panel){if(!panel.hidden)setPosition(panel,parseFloat(panel.style.left)||8,parseFloat(panel.style.top)||74);}
-  function persistPosition(name,panel){preferences.positions[name]={x:parseFloat(panel.style.left)/innerWidth,y:parseFloat(panel.style.top)/innerHeight};save();}
+  function setPosition(panel,x,y){
+    applyAnchor(panel,{left:x,top:y});
+  }
+  function restorePosition(panel){
+    if (panel.hidden || document.body.classList.contains('compact-mode') || panel.classList.contains('panel-dragging')) return;
+    const name = panel.dataset.window;
+    let anchor = preferences.positions[name];
+    // Older workspaces saved the top left as fractions of the viewport.
+    if (Number.isFinite(anchor?.x) && Number.isFinite(anchor?.y)) {
+      anchor = panelAnchor(anchor.x * innerWidth, anchor.y * innerHeight, panel.offsetWidth, panel.offsetHeight, innerWidth, innerHeight);
+      preferences.positions[name] = anchor;
+    }
+    if (anchor) return applyAnchor(panel,anchor);
+    const point = defaultPosition(name,panel);
+    setPosition(panel,point.x,point.y);
+  }
+  function persistPosition(name,panel){
+    preferences.positions[name] = panelAnchor(parseFloat(panel.style.left), parseFloat(panel.style.top),
+      panel.offsetWidth, panel.offsetHeight, innerWidth, innerHeight);
+    save();
+  }
   function setOpen(name,open,animate=true){
     const panel=panelMap.get(name);
     panel.dataset.open=String(open);panel.inert=!open;
     if(open)panel.hidden=false;
     const button=nav.querySelector(`[data-panel="${name}"]`);button.setAttribute('aria-expanded',String(open));button.classList.toggle('active',open);
-    if(open){panel.style.zIndex=(z+=2);const saved=preferences.positions[name];const position=saved?{x:saved.x*innerWidth,y:saved.y*innerHeight}:defaultPosition(name,panel);setPosition(panel,position.x,position.y);}
+    if(open){
+      panel.style.zIndex=(z+=2);
+      restorePosition(panel);
+    }
     preferences.open=[...panelMap].filter(([,p])=>p.dataset.open==='true').map(([id])=>id);save();wake();
     if(!open && panel.contains(document.activeElement))button.focus({preventScroll:true});
-    if(animate)transitionSurface(panel,open,()=>{panel.hidden=!open;positionGrip(panel);},button);else panel.hidden=!open;
+    if(animate) transitionPanel(panel,open,()=>{
+      panel.hidden=!open;
+      if (open) panel.dispatchEvent(new Event('glass-move'));
+      positionGrip(panel);
+    });
+    else panel.hidden=!open;
     positionGrip(panel);
   }
   const initiallyOpen=new Set(preferences.open);
@@ -181,6 +210,7 @@ export function initWorkspace({state, save, toast}) {
       event.stopPropagation();
     }, true);
     panel.addEventListener('pointerdown', e => {
+      finishPanelMotion(panel);
       suppressDragClick = false;
       panel.style.zIndex = (z += 2);
       positionGrip(panel);
@@ -240,7 +270,7 @@ export function initWorkspace({state, save, toast}) {
     grip.title='Arraste para redimensionar. Use as setas pelo teclado.';
     grip.innerHTML='<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 11 7-7m-3 7 3-3"/></svg>';
     root.append(grip);resizeGrips.set(panel,grip);
-    const persistSize=()=>{preferences.sizes[name]={width:panel.offsetWidth,height:panel.offsetHeight};save();};
+    const persistSize=()=>{preferences.sizes[name]={width:panel.offsetWidth,height:panel.offsetHeight};persistPosition(name,panel);};
     grip.addEventListener('pointerdown',e=>{
       if(e.button!==0)return;e.preventDefault();dragging=true;wake();
       panel.style.zIndex=(z+=2);positionGrip(panel);grip.setPointerCapture(e.pointerId);
@@ -254,15 +284,30 @@ export function initWorkspace({state, save, toast}) {
       const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];
       if(!delta)return;e.preventDefault();resizePanel(panel,panel.offsetWidth+delta[0],panel.offsetHeight+delta[1]);persistSize();wake();
     });
-    new ResizeObserver(()=>positionGrip(panel)).observe(panel);
     }
     panel.hidden=true;
   }
-  for(const name of Object.keys(labels))setOpen(name,initiallyOpen.has(name),false);
-  for(const [name,panel]of panelMap){const size=preferences.sizes[name];if(size){resizePanel(panel,size.width,size.height);clampPanel(panel);}}
+  const panelResize = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      if (resizeGrips.has(target) && document.body.classList.contains('resizing-panel')) continue;
+      restorePosition(target);
+    }
+  });
+  for(const [name,panel] of panelMap){
+    const size = preferences.sizes[name];
+    if(size){
+      panel.style.setProperty('width',size.width+'px','important');
+      panel.style.setProperty('height',size.height+'px','important');
+      panel.classList.add('user-sized');
+    }
+    setOpen(name,initiallyOpen.has(name),false);
+    panelResize.observe(panel);
+  }
   nav.querySelectorAll('[data-panel]').forEach(button=>button.onclick=()=>{const name=button.dataset.panel;setOpen(name,panelMap.get(name).dataset.open!=='true');});
   $('#reset-layout').onclick=()=>{preferences.positions={};preferences.sizes={};for(const panel of panelMap.values()){panel.style.removeProperty('width');panel.style.removeProperty('height');panel.classList.remove('user-sized');}for(const [name,panel]of panelMap)if(!panel.hidden){const pos=defaultPosition(name,panel);setPosition(panel,pos.x,pos.y);}save();};
-  window.addEventListener('resize',()=>{if(document.body.classList.contains('compact-mode'))return;for(const panel of panelMap.values()){clampPanel(panel);if(panel.classList.contains('user-sized'))resizePanel(panel,panel.offsetWidth,panel.offsetHeight);positionGrip(panel);}});
+  window.addEventListener('resize',()=>{
+    for(const panel of panelMap.values()) restorePosition(panel);
+  });
 
   // Fundos: vídeo do YouTube (catálogo), trilha na floresta ou fundo neutro. Os dois últimos funcionam sem internet.
   const image=$('#scene-image'),youtube=$('#scene-youtube');

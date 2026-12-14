@@ -13,6 +13,14 @@ body.workspace,html:has(body.workspace){height:100%;overflow:hidden;background:#
 #scene-youtube iframe{position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw);transform:translate(-50%,-50%);border:0;pointer-events:none}
 .workspace #workspace-ui{position:fixed;inset:0;pointer-events:none;z-index:10;width:100%;height:100%;padding:0;margin:0;display:block}
 .workspace #workspace-ui>.floating-panel{position:fixed!important;display:block!important;left:100px;top:74px;width:350px!important;max-width:calc(100vw - 16px)!important;height:auto!important;max-height:calc(100dvh - 80px)!important;min-height:0!important;padding:0!important;margin:0!important;border:1px solid #ffffff0b!important;border-radius:8px!important;overflow:auto;background:#262c34!important;box-shadow:0 8px 26px #0003!important;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#676b74 #262c34;transition:opacity .25s;}
+.workspace #workspace-ui>.floating-panel[data-unfolding]{transform-origin:center}
+.workspace #workspace-ui>.panel-lens{
+  position:fixed;pointer-events:none;box-sizing:border-box;
+  background:linear-gradient(155deg,#dceaff42,#a6bce82e 55%,#d5e2ff24),#50638759;
+  backdrop-filter:blur(12px) saturate(130%);
+  border:1px solid #f3f8ff52;
+  box-shadow:0 0 22px #b8d6ff42,inset 0 1px 8px #eef7ff24;
+}
 .workspace #workspace-ui>.floating-panel[hidden]{display:none!important}
 .workspace #workspace-ui>#viewport-1-winner-hero{width:370px!important;overflow:visible}
 .workspace #workspace-ui>#viewport-1-winner-stats{width:580px!important}

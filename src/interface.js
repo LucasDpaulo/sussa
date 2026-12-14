@@ -1,3 +1,5 @@
+import { panelMotion } from './panel-motion.js';
+
 // Small, cancellable transitions; reduced motion also applies to JS animations.
 const transitions = new WeakMap();
 export function transitionSurface(element, open, done = () => {}, trigger) {
@@ -32,6 +34,76 @@ export function transitionSurface(element, open, done = () => {}, trigger) {
   // Com a janela coberta ou escondida, o navegador pode parar de desenhar e a animação não termina;
   // o estado final (fechar o diálogo, por exemplo) não pode depender disso.
   setTimeout(finish, duration + 150);
+}
+
+// Floating panels unfold at their saved location, independently of the sidebar.
+const panelMotions = new WeakMap();
+
+export function finishPanelMotion(panel) {
+  panelMotions.get(panel)?.finish();
+}
+
+export function transitionPanel(panel, open, done) {
+  const previous = panelMotions.get(panel);
+  const state = previous?.snapshot();
+  previous?.cancel();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+
+  const {left, top, width, height} = panel.getBoundingClientRect();
+  const radius = parseFloat(getComputedStyle(panel).borderTopLeftRadius);
+  const {frames, duration} = panelMotion(width, height, radius, open, state);
+  if (!duration) { done(); return; }
+
+  // The temporary lens supplies the luminous rim while the real glass and
+  // its content move together. Neither layer changes the panel layout.
+  const lens = document.createElement('div');
+  lens.className = 'panel-lens';
+  lens.setAttribute('aria-hidden', 'true');
+  lens.dataset.glassSkip = '';
+  Object.assign(lens.style, {
+    left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`,
+    zIndex: panel.style.zIndex
+  });
+  panel.after(lens);
+  panel.dataset.unfolding = '';
+  const options = {duration, fill: 'both'};
+  const shell = [], reveal = [], content = [];
+  for (const {w, h, r, shift, blur, state} of frames) {
+    const sx = w / width, sy = h / height;
+    const transform = `translateY(${shift}px) scale(${sx},${sy})`;
+    const borderRadius = `${r / sx}px / ${r / sy}px`;
+    shell.push({transform, borderRadius, opacity: state.visibility * (1 - state.content)});
+    reveal.push({transform, clipPath: `inset(0 round ${borderRadius})`, opacity: Math.min(1, state.content * 2)});
+    content.push({opacity: state.content, filter: `blur(${blur}px)`});
+  }
+  const surface = panel.animate(reveal, options);
+  const animations = [surface, lens.animate(shell, options)];
+  for (const child of panel.children) {
+    if (child.matches('.workspace-card-surface, .sr-only, [hidden], [popover]')) continue;
+    const alpha = Number(getComputedStyle(child).opacity);
+    animations.push(child.animate(content.map(({opacity, filter}) => ({opacity: opacity * alpha, filter})), options));
+  }
+  function snapshot() {
+    const index = Math.round(surface.currentTime / duration * (frames.length - 1));
+    return frames[Math.min(index, frames.length - 1)].state;
+  }
+  function cancel() {
+    clearTimeout(timeout);
+    window.removeEventListener('resize', finish);
+    panelMotions.delete(panel);
+    delete panel.dataset.unfolding;
+    animations.forEach(animation => animation.cancel());
+    lens.remove();
+  }
+  function finish() {
+    if (panelMotions.get(panel)?.finish !== finish) return;
+    cancel();
+    done();
+  }
+  const timeout = setTimeout(finish, duration + 150);
+  panelMotions.set(panel, {cancel, finish, snapshot});
+  window.addEventListener('resize', finish, {once: true});
+  surface.finished.then(finish, () => {});
 }
 
 export function initDialogs() {

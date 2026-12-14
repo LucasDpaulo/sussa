@@ -679,6 +679,9 @@
   box-shadow: none;
   backdrop-filter: blur(7px);
 }
+.workspace[data-scene=youtube] [data-glass-popup][data-glass-skip]:has([role=listbox]) > [data-glass-card-shadow] {
+  background: rgb(16 23 34 / 38%);
+}
 .workspace [data-glass-popup][data-glass-skip][data-glass-off] > [data-glass-card-shadow] {
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 42%),
