@@ -159,9 +159,6 @@
 .workspace #mixer .sound-row>span{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .workspace #mixer .sound-row>span svg{width:16px;height:16px;flex:none;opacity:.9}
 .workspace .sound-row.master{padding-bottom:12px;margin-bottom:12px;border-color:var(--detail-line)}
-.workspace #ambience-controls>label:not(.sound-row){font-size:12px;line-height:1.5;margin:16px 0}
-.workspace #ambience-controls>button{margin:8px 0 12px}
-.workspace #ambience-controls .hint{font-size:11px;line-height:1.55}
 .workspace :is(.media-empty,#scene-now){background:var(--detail-fill);border:1px solid var(--detail-line);border-radius:var(--detail-radius);padding:16px}
 .workspace .media-empty>span{font-size:30px}
 .workspace .media-empty>span svg{width:30px;height:30px;margin:auto}
@@ -316,9 +313,6 @@
 .workspace #youtube-catalog #yt-refresh:not([hidden]){display:grid;place-items:center}
 .workspace #youtube-catalog #yt-refresh{flex:none;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;font-size:18px}
 
-.workspace #settings>label:has(#surface-style){grid-template-columns:minmax(0,1fr) max-content}
-.workspace #settings #surface-style-menu{min-width:8em;width:max-content}
-.workspace #settings #surface-style-menu>span{white-space:nowrap;overflow-wrap:normal}
 
 /* Comprime a luminosidade da cena antes da película: suaviza luzes e levanta sombras. */
 .workspace[data-surface-style=glass2]{
@@ -902,3 +896,14 @@
   transition: none;
   cursor: grabbing;
 }
+
+.workspace .timer-dropdown-lens {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  background: linear-gradient(150deg, #eff7ff35, #b2c7e617 60%, #ffffff18);
+  backdrop-filter: blur(8px) saturate(125%);
+  border: 1px solid var(--glass-control-edge);
+  box-shadow: inset 0 1px 3px #ffffff26, 0 0 14px #d7eaff18;
+}
+.workspace #timer-config[open] > summary { z-index: 1 }

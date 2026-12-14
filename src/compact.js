@@ -5,11 +5,14 @@ export function initCompact({ toast, state }) {
   document.body.classList.add('desktop-frameless');
   const controls = document.createElement('div');
   controls.id = 'desktop-window-controls';
-  controls.innerHTML = '<button data-action="minimize" aria-label="Minimizar">−</button><button data-action="maximize" aria-label="Maximizar ou restaurar">□</button><button data-action="close" aria-label="Fechar">×</button>';
+  const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  controls.innerHTML = `
+    <button data-action="minimize" aria-label="Minimizar">${svg('<path d="M5 12h14"/>')}</button>
+    <button data-action="maximize" aria-label="Maximizar ou restaurar">${svg('<rect x="5" y="5" width="14" height="14" rx="2"/>')}</button>
+    <button data-action="close" aria-label="Fechar">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
   controls.addEventListener('click', event => { const action = event.target.closest('button')?.dataset.action; if (action) bridge.control(action); });
   document.querySelector('#workspace-bar .top-group:last-child')?.append(controls);
   const $ = selector => document.querySelector(selector);
-  const svg = body => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const pip = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/>');
   const expand = svg('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M3 3l6 6m12-6-6 6M3 21l6-6m12 6-6-6"/>');
   const pin = svg('<path d="m15 3 6 6-3 1-4 4v4l-2 2-8-8 2-2h4l4-4zM9 15l-6 6"/>');

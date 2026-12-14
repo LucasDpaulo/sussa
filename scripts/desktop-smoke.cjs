@@ -21,23 +21,20 @@ app.whenReady().then(async () => {
         await new Promise(resolve => setTimeout(resolve, 1500));
         document.querySelector('#mute').click();
         document.querySelector('[data-panel=spaces]').click();
-        const waitFor = async (test, message) => {
-          for (let i=0;i<100;i++) { if(test()) return; await new Promise(r=>setTimeout(r,100)); }
-          throw new Error(message + JSON.stringify({music: {src: document.querySelector('#ambience-audio').src, error: document.querySelector('#ambience-audio').error?.message, paused: document.querySelector('#ambience-audio').paused}, status: document.querySelector('#ambience-status').textContent, toast: document.querySelector('#toast').textContent}));
-        };
         if (!document.querySelector('#open-youtube') || document.querySelector('#forest-scene, #neutral-scene, #catalog-scene, #apply-ambience, #scene-file, #scene-url')) throw new Error('Ambientes panel not reorganized');
         document.querySelector('[data-panel=sound]').click();
-        const music = document.querySelector('#ambience-audio');
-        const track=document.querySelector('#ambience-track');track.value='jazz';track.dispatchEvent(new Event('change'));
-        document.querySelector('#ambience-play').click();
-        await waitFor(()=>music.src.endsWith('jazz.mp3') && !music.paused && music.currentTime>0, 'Jazz did not play');
-        if (!document.querySelector('#mute').textContent.includes('Ativar')) throw new Error('Music changed mute');
+        if (document.querySelector('#ambience-audio, #ambience-track, #ambience-play, #surface-style')) throw new Error('Retired controls still present');
+        if (document.body.dataset.surfaceStyle !== 'glass2') throw new Error('Unexpected workspace style');
+        const volume = document.querySelector('[data-volume=master]');
+        volume.value = '47';
+        await volume.oninput();
+        if (!document.querySelector('#custom-audio').muted) throw new Error('Volume changed mute');
         document.querySelector('[data-panel=sound]').click();
       }
       const state = JSON.parse(window.desktopStorage.getItem(key));
       if (!state.tasks.some(task => task.title === 'Desktop smoke task')) throw new Error('Task not persisted');
       if (!state.running || state.remaining >= state.durations.focus * 60000) throw new Error('Timer did not advance: ' + JSON.stringify({running: state.running, remaining: state.remaining, mode: state.mode}));
-      if (state.ambience?.track !== 'jazz' || state.workspace.scene !== 'forest') throw new Error('Ambience not persisted: ' + JSON.stringify({track: state.ambience?.track, scene: state.workspace.scene}));
+      if (state.volumes.master !== (${JSON.stringify(process.argv.includes('--write'))} ? 47 : 57) || state.workspace.scene !== 'colors') throw new Error('Volume or default scene not persisted');
       if (!document.querySelector('#clock').textContent) throw new Error('Clock missing');
       return 'Task and running timer persisted; isolated storage bridge working';
     })()`);

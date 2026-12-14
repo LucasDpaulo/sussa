@@ -117,12 +117,11 @@ export function initPanelGlass() {
   });
   function sync() {
     observer.disconnect();
-    if (document.body.dataset.surfaceStyle === 'glass2' && !reduced.matches) {
+    if (!reduced.matches) {
       observer.observe(scene);
       panels.forEach(panel => observer.observe(panel));
     }
   }
-  new MutationObserver(sync).observe(document.body, {attributes:true, attributeFilter:['data-surface-style']});
   reduced.addEventListener('change', sync);
   sync();
 }

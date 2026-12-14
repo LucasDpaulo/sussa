@@ -54,26 +54,26 @@ test('rain shares one load and applies the latest volume after decoding', async 
   } finally { globalThis.AudioContext = oldContext; globalThis.fetch = oldFetch; }
 });
 
-test('music routes through master mute and keeps independent level', async () => {
+test('ambient tones route through master mute and keep their independent level', async () => {
   const previous = globalThis.AudioContext;
   const param = () => ({ value: 0, setTargetAtTime(value) { this.value = value; } });
   globalThis.AudioContext = class {
     currentTime = 0; destination = {};
     async resume() {}
     createGain() { return { gain: param(), connect(to) { this.target = to; } }; }
-    createStereoPanner() { return { pan: param(), connect(to) { this.target = to; } }; }
+    createChannelMerger() { return { connect() {} }; }
     createOscillator() { return { frequency: param(), connect() {}, start() {} }; }
-    createMediaElementSource() { return { connect() {} }; }
   };
   try {
-    const mixer = new Mixer(); await mixer.mute(true); await mixer.attachMusic({});
-    mixer.setMusicVolume(35); mixer.setSpatial(true);
-    assert.equal(mixer.music.target, mixer.master);
-    assert.equal(mixer.music.gain.value, .35);
+    const mixer = new Mixer();
+    await mixer.mute(true);
+    await mixer.set('theta', 50);
+    assert.equal(mixer.channels.theta.target, mixer.master);
+    assert.equal(mixer.channels.theta.gain.value, .06);
+    await mixer.set('master', 80);
     assert.equal(mixer.master.gain.value, 0);
-    await mixer.set('master', 80); assert.equal(mixer.master.gain.value, 0);
-    await mixer.mute(false); assert.equal(mixer.master.gain.value, .8);
-    assert.equal(mixer.music.gain.value, .35);
-    mixer.setSpatial(false); assert.equal(mixer.musicDepth.gain.value, 0);
+    await mixer.mute(false);
+    assert.equal(mixer.master.gain.value, .8);
+    assert.equal(mixer.channels.theta.gain.value, .06);
   } finally { globalThis.AudioContext = previous; }
 });

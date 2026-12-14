@@ -50,19 +50,6 @@ export class Mixer {
     const source = this.ctx.createBufferSource(); source.buffer = buffer; source.loop = true;
     source.connect(gain); source.start(); this.channels.rain = gain;
   }
-  async attachMusic(audio) {
-    await this.start();
-    if (this.music) return;
-    this.music = this.ctx.createGain(); this.music.gain.value = 0;
-    this.musicPan = this.ctx.createStereoPanner();
-    this.musicDepth = this.ctx.createGain(); this.musicDepth.gain.value = 0;
-    this.musicLfo = this.ctx.createOscillator(); this.musicLfo.frequency.value = 1 / 24;
-    this.musicLfo.connect(this.musicDepth); this.musicDepth.connect(this.musicPan.pan); this.musicLfo.start();
-    this.ctx.createMediaElementSource(audio).connect(this.musicPan);
-    this.musicPan.connect(this.music); this.music.connect(this.master);
-  }
-  setMusicVolume(value) { this.music?.gain.setTargetAtTime(value / 100, this.ctx.currentTime, .25); }
-  setSpatial(enabled) { this.musicDepth?.gain.setTargetAtTime(enabled ? .35 : 0, this.ctx.currentTime, .5); }
   loadAlarmBuffer(name) {
     this.alarmBuffers ??= new Map();
     if (!this.alarmBuffers.has(name)) {

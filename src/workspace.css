@@ -78,8 +78,7 @@ body.workspace,html:has(body.workspace){height:100%;overflow:hidden;background:#
 #workspace-bar{position:fixed;top:14px;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:600;pointer-events:none}
 .top-group{display:flex;align-items:center;gap:3px;background:#262c34;border:1px solid #ffffff0b;border-radius:6px;min-height:40px;padding:3px 7px;box-shadow:0 6px 18px #0002;pointer-events:auto}
 .top-group button{border:0;background:none;color:white;padding:6px 10px;font-size:15px}
-.workspace-name{font-size:12px;padding:0 12px 0 5px;white-space:nowrap;border-right:1px solid #555a63}
-.room-select-label{display:flex;align-items:center;font-size:11px;gap:5px;margin:0 4px;color:#b9bec7}
+.room-select-label{display:flex;align-items:center;margin:0 4px;padding-left:5px;color:#fff;font-weight:600}
 .room-select-label select{background:none!important;border:0!important;padding:5px!important;font-size:12px;width:auto!important;color:white!important;max-width:130px}
 .workspace #focus-toggle{font-size:12px}
 .workspace-chrome,#workspace-ui{transition:opacity .3s}
@@ -92,7 +91,7 @@ body.focus-hidden .workspace-chrome *{pointer-events:none!important}
 .workspace #hide-after{max-width:80px}
 @media(max-width:600px){
   #workspace-bar{left:8px;right:8px;top:8px;gap:6px}
-  .workspace-name{display:none}.top-group{padding:3px}.top-group button{padding:6px 8px}
+  .top-group{padding:3px}.top-group button{padding:6px 8px}
   .room-select-label{font-size:0}.room-select-label select{font-size:12px}
   .workspace #workspace-ui>#viewport-1-winner-nav{left:8px!important;top:62px!important;width:64px!important}
   .workspace #workspace-ui>.floating-panel{width:calc(100vw - 96px)!important;max-width:calc(100vw - 16px)!important;max-height:calc(100dvh - 80px)!important}
@@ -137,7 +136,7 @@ body.workspace{--ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,s
   gap: 6px;
   border-radius: 999px;
 }
-#workspace-bar .top-group:last-child > button {
+#workspace-bar .top-group:last-child button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -155,8 +154,7 @@ body.workspace{--ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,s
 @media (max-width: 480px) {
   #workspace-bar .top-group:last-child { --tool-size: 36px; padding: 4px; gap: 4px; }
 }
-.workspace .workspace-name{border-right-color:var(--ui-separator);font-weight:500;font-size:13px;padding-right:12px;margin-right:4px}
-.workspace .room-select-label{font-size:12px;gap:8px}
+.workspace .room-select-label{font-size:13px;gap:10px}
 .workspace #clock{font-variant-numeric:tabular-nums;letter-spacing:-1.5px;font-weight:400}
 .workspace #toggle-timer{min-height:40px;border-color:#ffffff50;border-radius:11px}
 .workspace #reset{width:36px;min-width:36px;min-height:40px}
@@ -225,20 +223,36 @@ body.workspace{--ui-font:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,s
 .workspace #workspace-ui>#viewport-1-winner-hero{width:344px!important}
 .workspace #viewport-1-winner-hero>.window-handle{min-height:44px;padding-left:16px}
 .workspace #workspace-ui>#viewport-1-winner-hero>.timer-body{margin:12px 14px 10px!important}
-.workspace #viewport-1-winner-hero .timer-row{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;gap:10px;align-items:center}
+.workspace #viewport-1-winner-hero .timer-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
 .workspace #viewport-1-winner-hero #clock{font-size:46px;line-height:1.1;letter-spacing:-1.5px}
 .workspace #viewport-1-winner-hero #toggle-timer{min-width:94px;min-height:38px;padding:7px 12px;margin:0}
-.workspace #viewport-1-winner-hero #reset{width:32px;min-width:32px;padding:0;margin:0}
+.workspace #viewport-1-winner-hero #reset{padding:0;margin:0}
+.workspace:not(.compact-mode) #viewport-1-winner-hero #reset {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-width: 0;
+  min-height: 0;
+  font-size: 0;
+}
+.workspace:not(.compact-mode) #viewport-1-winner-hero #reset::after {
+  content: '';
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  background: currentColor;
+}
 .workspace #viewport-1-winner-hero .timer-footer{gap:8px;margin-top:10px}
 .workspace #viewport-1-winner-hero .mode-tabs{margin:0;min-width:0}
 .workspace #viewport-1-winner-hero #timer-progress{margin-top:8px}
 @media(max-width:600px){
   .workspace #workspace-ui>#viewport-1-winner-hero{width:min(344px,calc(100vw - 96px))!important}
   .workspace #workspace-ui>#viewport-1-winner-hero>.timer-body{margin:12px 10px 8px!important}
-  .workspace #viewport-1-winner-hero .timer-row{gap:6px;grid-template-columns:minmax(0,1fr) auto 28px}
+  .workspace #viewport-1-winner-hero .timer-row{gap:6px}
   .workspace #viewport-1-winner-hero #clock{font-size:38px}
   .workspace #viewport-1-winner-hero #toggle-timer{min-width:78px;padding-inline:8px}
-  .workspace #viewport-1-winner-hero #reset{width:28px;min-width:28px}
+  .workspace:not(.compact-mode) #viewport-1-winner-hero #reset{width:34px;height:34px}
 }
 
 /* Statistics: summary, period controls, and one clearly scaled chart. */
@@ -483,13 +497,11 @@ body.workspace[data-input-mode=pointer] :is(button,input,select,summary,a):focus
 .workspace #workspace-ui>.floating-panel>.window-handle .drag-dots{font-size:17px}
 
 /* Reuse the existing panel controls for offline scenes and mixes. */
-#viewport-1-winner-spaces .panel-content > label,
-#ambience-controls > label:not(.sound-row){display:block;margin:14px 0}
+#viewport-1-winner-spaces .panel-content > label{display:block;margin:14px 0}
 #viewport-1-winner-spaces .panel-content > button{display:block;margin:8px 0;max-width:100%}
-#viewport-1-winner-spaces label > .room-menu-trigger,
-#ambience-controls label > .room-menu-trigger{display:block;width:100%;margin-top:6px;text-align:left}
-#scene-credit,#ambience-status,#ambience-controls details{font-size:12px;color:var(--muted);line-height:1.6}
-#ambience-controls input[type=checkbox],#still-scene{vertical-align:middle;margin-right:6px}
+#viewport-1-winner-spaces label > .room-menu-trigger{display:block;width:100%;margin-top:6px;text-align:left}
+#scene-credit{font-size:12px;color:var(--muted);line-height:1.6}
+#still-scene{vertical-align:middle;margin-right:6px}
 /* Explorar YouTube */
 .workspace #youtube-catalog{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:hidden}
 .workspace #youtube-catalog[open]{display:flex;flex-direction:column}
@@ -587,8 +599,10 @@ body.workspace[data-input-mode=pointer] :is(button,input,select,summary,a):focus
 /* Moldura integrada: o mesmo player pode encolher até uma faixa. */
 .desktop-frameless #workspace-bar{ -webkit-app-region:drag }
 .desktop-frameless #workspace-bar button,.desktop-frameless #workspace-bar select,.desktop-frameless #workspace-bar label{ -webkit-app-region:no-drag }
-#desktop-window-controls{display:flex;gap:3px}
-#desktop-window-controls button{width:28px;padding:3px;font-size:18px}
+#desktop-window-controls { display: flex; align-items: center; gap: inherit; }
+#desktop-window-controls svg { width: 18px; height: 18px; }
+#desktop-window-controls [data-action="close"] svg { color: #f2a5a5; stroke-width: 2.2; }
+#desktop-window-controls [data-action="close"]:hover svg { color: #ff9292; }
 .workspace.compact-mode #scene,.workspace.compact-mode #compact-caption,.workspace.compact-mode #clock{-webkit-app-region:drag}
 .workspace.compact-mode #compact-tools,.workspace.compact-mode #toggle-timer,.workspace.compact-mode #reset,.workspace.compact-mode #scene-bar{-webkit-app-region:no-drag}
 @media(max-height:160px){
@@ -898,7 +912,7 @@ html:has(body.workspace)::-webkit-scrollbar,body.workspace::-webkit-scrollbar,.w
   clip-path: none;
   background: linear-gradient(to right, transparent 12%, currentColor 12% 38%, transparent 38% 62%, currentColor 62% 88%, transparent 88%);
 }
-.workspace.compact-mode #viewport-1-winner-hero #reset::after {
+.workspace #viewport-1-winner-hero #reset::after {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5v5h5M4.7 9a8 8 0 1 1-.4 5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 @media(prefers-reduced-motion:reduce) {

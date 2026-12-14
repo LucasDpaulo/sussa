@@ -6,7 +6,6 @@ export function syncRange(input) {
   const ratio = max > min ? (input.valueAsNumber - min) / (max - min) : 0;
   const fill = (ratio * 100) + '%';
   const shell = input.closest('.glass-slider');
-  // The original scene bar also uses --fill in the other appearance modes.
   if (!shell) return;
   if (shell.style.getPropertyValue('--fill') === fill) return;
   shell.style.setProperty('--fill', fill);

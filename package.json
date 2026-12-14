@@ -46,6 +46,8 @@
       "package.json",
       "assets/design-1.png",
       "assets/audio/**",
+      "!assets/audio/lofi.mp3",
+      "!assets/audio/jazz.mp3",
       "assets/media-credits.json",
       "assets/icon.png"
     ],

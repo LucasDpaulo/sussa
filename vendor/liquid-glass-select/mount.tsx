@@ -1,5 +1,5 @@
 export { mountTabLens } from './glass-lens';
-export { MORPH, stepSpring, smooth } from './engine';
+export { MENU, MORPH, stepSpring, smooth } from './engine';
 export { mountSlider } from './controls/slider';
 import { createRoot } from 'react-dom/client';
 import { GlassLayer } from './glass-layer';
