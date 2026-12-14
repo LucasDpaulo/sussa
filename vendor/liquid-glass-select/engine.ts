@@ -205,24 +205,6 @@ export type GlassLens = {
   scale?: number
 }
 
-/** Original selector finish used over an embedded video. The translucent fill lets
- * the browser composite the iframe while the lens draws its own rim and press light. */
-export function applyVideoControlGlass(lens: Omit<GlassLens, 'left' | 'top'>, active: boolean, pressure: number) {
-  const [r, g, b] = lens.surface
-  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5
-  lens.color = light ? [1, 1, 1] : [0.86, 0.89, 0.92]
-  lens.fillOpacity = active ? 0.44 : 0.24
-  lens.border = [1, 1, 1]
-  lens.borderAlpha = lens.blob ? 0.76 : 0.52
-  lens.borderWidth = lens.blob ? 1.1 : 0.95
-  lens.outline = { color: [0, 0, 0], alpha: light ? 0 : 0.17, width: 0.1 }
-  lens.tune = { ...lens.tune, bendCurve: 12, bendDepth: 0.7, saturation: 1.5, frostEdge: 1 }
-  if (lens.refraction) Object.assign(lens.refraction, {
-    radial: 0.10 * (1 + 0.85 * clamp(pressure)), refract: 44, dispersion: 0,
-    frost: 0.14, blur: 3, blurMix: 1,
-  })
-}
-
 export type GlassView = {
   host?: HTMLElement
   canvas: HTMLCanvasElement
@@ -943,6 +925,7 @@ uniform float uBorderWidth, uBorderAlpha;
 uniform vec4 uOutline;
 uniform float uOutlineWidth;
 uniform sampler2D uBack, uFront;
+uniform float uVideoTint;
 uniform float uTextured, uRefract, uMag, uDisp, uBlurCenter, uBlurEdge, uBlurShift, uFrost, uFrostBlur, uFrostMix;
 uniform float uFrostEdge, uSaturation, uBendCurve, uEdgeBand;
 uniform vec2 uRadial;
@@ -1351,7 +1334,11 @@ void main() {
   vec2 dir = normalize(vec2(shape(local + vec2(e, 0.0)) - dist, shape(local + vec2(0.0, e)) - dist) + 1e-6);
 
   vec3 glass;
-  if (uTextured > 0.5 && uBezel.x > 0.0) {
+  if (uVideoTint >= 0.0) {
+    // The browser refracts the cross-origin frame. Shade a neutral reference
+    // here so the same rim, tint and pointer lights can be composited over it.
+    glass = mix(vec3(0.5), uColor, uVideoTint);
+  } else if (uTextured > 0.5 && uBezel.x > 0.0) {
     // Bezel bend (Glisse's optics, MIT). uBezel: the bevel's width, the pull at the very edge
     // (design units), the zoom, and how far apart the colours are read along the pull.
     // The way in from the rim turns smoothly round each corner: that of a shape whose corners
@@ -1621,7 +1608,15 @@ void main() {
   float rim = smoothstep(-1.6 * uCssPx - aa, -1.6 * uCssPx + aa, dist);
   glass = mix(glass, vec3(1.0), rim * smoothstep(-0.25, 0.8, rimFacing) * uHoverRim);
   float surfaceAlpha = mix(uFillOpacity, 1.0, smoothstep(-lineWidth - aa, -lineWidth + aa, dist));
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0) * surfaceAlpha, mask * cover);
+  vec4 face = vec4(clamp(glass, 0.0, 1.0), 1.0);
+  if (uVideoTint >= 0.0) {
+    // Invert "face over 50% gray" into premultiplied RGBA, keeping enough
+    // opacity for the brightest highlight or deepest shadow in any channel.
+    vec3 delta = abs(face.rgb - 0.5);
+    face.a = max(uVideoTint, 2.0 * max(delta.r, max(delta.g, delta.b)));
+    face.rgb -= 0.5 * (1.0 - face.a);
+  }
+  vec4 col = mix(outsideCol, face * surfaceAlpha, mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
   outColor = fg + col * (1.0 - fg.a);
@@ -2470,7 +2465,9 @@ function createEngine(): GlassEngine | null {
     // Nothing is asked of the GPU until this frame is known to differ from the one on the canvas:
     // the layers are painted here, on plain 2D canvases, and put into their textures at the end.
     const unit = m.unit
-    const r = m.refraction
+    const videoGlass = document.body.dataset.scene === 'youtube' && m.refraction &&
+      v.canvas.closest('.workspace-card, .workspace-button-lens, .glass-select-control [aria-expanded="false"]')
+    const r = videoGlass ? undefined : m.refraction
     /** The layers are the ones this view was last drawn with. */
     let fresh = true
     let p: Painted | undefined
@@ -2588,6 +2585,7 @@ function createEngine(): GlassEngine | null {
       set('uAroundScale', 1)
       set('uReach', 0)
     }
+    set('uVideoTint', videoGlass ? clamp(m.refraction!.frost) : -1)
     set('uTextured', r ? 1 : 0)
     set('uRefract', r?.refract ?? 0)
     set('uMag', r?.magnify ?? 0)
@@ -2839,6 +2837,8 @@ function createEngine(): GlassEngine | null {
     pointer.mix += (target - pointer.mix) * Math.min(1, dt * 6)
     if (Math.abs(pointer.mix - target) < 0.002) pointer.mix = target
     const relight = pointer.moved || pointer.mix !== before
+    // Pointer capture and modal dialogs restrict lighting to the active surface.
+    const activeSurface = relight ? document.querySelector('dialog:modal, .floating-panel.panel-dragging') : null
     pointer.moved = false
     let running = pointer.mix !== target
     busy = ranLast || running
@@ -2871,7 +2871,8 @@ function createEngine(): GlassEngine | null {
       if (melts && v.visible !== shownButtons.has(v)) regroup = true
       if (!v.visible) continue
       const again = v.repaint === true
-      if (moving || glowing || v.dirty || again || relight) {
+      const lightChanged = relight && (!activeSurface || activeSurface.contains(v.canvas))
+      if (moving || glowing || v.dirty || again || lightChanged) {
         const refresh = v.dirty
         v.dirty = false
         v.repaint = false

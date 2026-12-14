@@ -60,7 +60,7 @@
 import { Children, createContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
-import { applyVideoControlGlass, GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
+import { GLOW, GLOW_SMALL, GOOEY, HANDED_ON, MENU, MORPH, MORPH_GLOW, MORPH_GLOW_SMALL, QUICK, SPRINGS, TEMPO_CSS, clamp, getGlassEngine, lerp, mixRgb, rgbCss, smooth, stepSpring, surfaceColorOf, tempoOf, type GlassEngine, type GlassTempo, type GlassLens, type GlassView, type Rgb, type Spring } from './engine'
 import { GlassStyles, whenSettled, type GlassOptics } from './glass-layer'
 
 const DESIGN_HEIGHT = 120
@@ -975,9 +975,6 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       screenX: s.body.cx,
       screenY: s.body.cy,
     }
-    if (document.body.dataset.scene === 'youtube') {
-      applyVideoControlGlass(lens, !!s.c || pressed, Math.max(swPress.x, glow.x))
-    }
     return lens
   }
 
@@ -1500,7 +1497,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       visible: el.hasAttribute('data-open'),
       // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
       choices: grows,
-      step: (_dt, still) => moving || (!still && view.visible && isOpen() && document.body.dataset.scene === 'colors'),
+      step: () => moving,
       lens: (refresh) => {
         if (refresh) readColours()
         const s = shape()

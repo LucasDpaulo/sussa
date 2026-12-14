@@ -25,7 +25,7 @@ export function initYouTubeCatalog({ preferences, save, toast, play }) {
     <div class="yt-filters"><div class="yt-category-row"><div class="yt-tabs" role="group" aria-label="Categoria">${categories.map(c => `<button type="button" data-yt-category="${c.id}">${c.title}</button>`).join('')}<button type="button" data-yt-category="link">Link</button><button type="button" data-yt-category="favorites" title="Favoritos" aria-label="Favoritos">★</button></div>
     <button type="button" id="yt-refresh" title="Mostrar outras opções" aria-label="Mostrar outras opções"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-1.8 7.2M20 5v5h-5"/></svg></button></div>
     <div class="yt-tabs yt-period" role="group" aria-label="Período">${periods.map(([id, label]) => `<button type="button" data-yt-period="${id}">${label}</button>`).join('')}</div></div>
-    <div class="yt-results"><form id="yt-link-form" hidden>
+    <div class="yt-results" data-glass-skip><form id="yt-link-form" hidden>
       <label for="yt-link-url">Link do vídeo do YouTube</label>
       <div><input id="yt-link-url" type="url" placeholder="Cole o link do vídeo" required><button class="primary" type="submit">Salvar</button></div>
     </form>

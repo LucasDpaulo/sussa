@@ -1,5 +1,4 @@
 import { initLocalBackground } from './local-background.js';
-import { initDunas } from './dunas.js';
 import { initPanelGlass } from './panel-glass.js';
 import { initLiquidGlass } from './liquid-glass.js';
 import { embedUrl } from './core.js';
@@ -64,7 +63,6 @@ export function initWorkspace({state, save, toast}) {
   const timerRoom = document.createElement('span'); timerRoom.id='timer-room'; timerRoom.className='sr-only';hero.append(timerRoom);
 
   document.body.insertAdjacentHTML('afterbegin', `<div id="scene" aria-hidden="true"><div id="scene-image"></div><div id="scene-colors" hidden><img src="assets/dunas.webp" alt=""></div><div id="scene-youtube" hidden></div></div>`);
-  initDunas($('#scene-colors'));
   const bar = document.createElement('div');bar.id='workspace-bar';bar.className='workspace-chrome';
   bar.innerHTML = `<div class="top-group"><span class="workspace-name">◌ Sussa</span><label class="room-select-label">Sala <select id="workspace-room" aria-label="Sala de foco"><option value="study">Estudos</option><option value="work">Trabalho</option></select></label><button id="stats-shortcut" aria-label="Abrir estatísticas" aria-controls="viewport-1-winner-stats"><span id="focus-count">0</span><span aria-hidden="true">🔥</span></button></div><div class="top-group"><button id="fullscreen" aria-label="Tela cheia" title="Tela cheia">⛶</button><button id="appearance" aria-label="Aparência" title="Aparência e modo foco">⚙</button></div>`;
   document.body.append(bar);
@@ -117,7 +115,13 @@ export function initWorkspace({state, save, toast}) {
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   }
   function scheduleHide(){clearTimeout(inactivity);if(preferences.autoHide)inactivity=setTimeout(hideChrome,preferences.hideAfter*1000);}
-  function wake(){document.body.classList.remove('focus-hidden');[nav,bar].forEach(el=>el.inert=false);scheduleHide();}
+  function wake(){
+    if(document.body.classList.contains('focus-hidden')){
+      document.body.classList.remove('focus-hidden');
+      [nav,bar].forEach(el=>el.inert=false);
+    }
+    scheduleHide();
+  }
   ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(event=>document.addEventListener(event,wake,{passive:true,capture:true}));
   document.addEventListener('workspace:notice',wake);
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',wake));
@@ -184,24 +188,43 @@ export function initWorkspace({state, save, toast}) {
       if (e.button !== 0 || !e.isPrimary || document.body.classList.contains('compact-mode')) return;
       if (target.closest('button, a, input, textarea, select, label:not(.sound-row), summary, iframe, audio, video, [contenteditable], [popover], [role=slider], [role=button], [role=option], [draggable=true], .mode-tabs')) return;
       e.preventDefault();
-      const {left, top} = panel.getBoundingClientRect();
+      const {left, top, width, height} = panel.getBoundingClientRect();
+      const grip = resizeGrips.get(panel);
+      const maxX = innerWidth - width - 8, maxY = innerHeight - height - 8;
+      let frame = 0, x = left, y = top;
+      const paint = () => {
+        frame = 0;
+        const offset = `${x - left}px ${y - top}px`;
+        panel.style.translate = offset;
+        if (grip) grip.style.translate = offset;
+        panel.dispatchEvent(new Event('glass-move'));
+      };
       const {clientX, clientY, pointerId} = e;
       (target.closest('.sound-row') || panel).setPointerCapture(pointerId);
       const move = event => {
         if (event.pointerId !== pointerId) return;
         const dx = event.clientX - clientX, dy = event.clientY - clientY;
-        if (!panel.classList.contains('panel-dragging') && Math.hypot(dx, dy) < 4) return;
-        panel.classList.add('panel-dragging');
-        dragging = true;
-        setPosition(panel, left + dx, top + dy);
+        if (!panel.classList.contains('panel-dragging')) {
+          if (Math.hypot(dx, dy) < 4) return;
+          panel.classList.add('panel-dragging');
+          dragging = true;
+        }
+        x = Math.max(8, Math.min(left + dx, maxX));
+        y = Math.max(64, Math.min(top + dy, maxY));
+        if (!frame) frame = requestAnimationFrame(paint);
       };
       const end = event => {
         if (event.pointerId !== pointerId) return;
         panel.removeEventListener('pointermove', move);
         panel.removeEventListener('lostpointercapture', end);
         if (panel.classList.contains('panel-dragging')) {
+          cancelAnimationFrame(frame);
+          panel.style.translate = '';
+          if (grip) grip.style.translate = '';
+          setPosition(panel, x, y);
           suppressDragClick = true;
           panel.classList.remove('panel-dragging');
+          panel.dispatchEvent(new Event('glass-move'));
           persistPosition(name, panel);
           dragging = false;
         }
@@ -309,25 +332,21 @@ export function initWorkspace({state, save, toast}) {
   const visibleCards = new Set();
   const mountedCards = new Map();
   const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let liveCards = false;
   async function syncCards() {
-    const live = preferences.scene === 'colors' && !reducedMotion.matches;
     const enabled = () => document.body.dataset.surfaceStyle === 'glass2' &&
       !document.body.classList.contains('compact-mode') && !reducedTransparency.matches;
     for (const [host, unmount] of mountedCards) {
-      if (enabled() && live === liveCards && visibleCards.has(host)) continue;
+      if (enabled() && visibleCards.has(host)) continue;
       unmount();
       mountedCards.delete(host);
     }
-    liveCards = live;
     if (!enabled() || !visibleCards.size) return;
     const { mountWorkspaceCard, mountWorkspaceButton } = await import('./vendor/liquid-glass-select.js');
     if (!enabled()) return;
     for (const host of visibleCards) {
       if (mountedCards.has(host)) continue;
       const mount = host.matches('.workspace-glass-button') ? mountWorkspaceButton : mountWorkspaceCard;
-      mountedCards.set(host, mount(host, liveCards));
+      mountedCards.set(host, mount(host, false));
     }
   }
   const cardVisibility = new IntersectionObserver(entries => {
@@ -368,7 +387,6 @@ export function initWorkspace({state, save, toast}) {
   cardHosts.forEach(host => cardVisibility.observe(host));
   new MutationObserver(syncCards).observe(document.body, {attributes: true, attributeFilter: ['class', 'data-surface-style', 'data-scene']});
   reducedTransparency.addEventListener('change', syncCards);
-  reducedMotion.addEventListener('change', syncCards);
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
     if(config.open){closeConfig();config.querySelector('summary').focus();return;}

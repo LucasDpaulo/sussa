@@ -1,6 +1,8 @@
 // Red and green encode the horizontal and vertical offsets of a convex lens with a rounded rim.
 function lensMap(width, height, radius, rim, radial = false) {
   const canvas = document.createElement('canvas');
+  const viewport = Math.max(innerWidth, innerHeight, 1);
+  const reachX = 127 * innerWidth / viewport, reachY = 127 * innerHeight / viewport;
   const scale = Math.min(.5, 512 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
@@ -20,8 +22,8 @@ function lensMap(width, height, radius, rim, radial = false) {
         const distance = Math.max(1, Math.hypot(dx, dy));
         const t = Math.max(0, 1 - Math.max(0, depth) / rim);
         const reach = t ** 12;
-        image.data[i] = 128 - 127 * dx / distance * reach;
-        image.data[i + 1] = 128 - 127 * dy / distance * reach;
+        image.data[i] = 128 - reachX * dx / distance * reach;
+        image.data[i + 1] = 128 - reachY * dy / distance * reach;
         image.data[i + 2] = 255 * t ** 4;
         image.data[i + 3] = 255;
         continue;
@@ -60,12 +62,14 @@ export function initPanelGlass() {
   const panels = document.querySelectorAll('#workspace-ui>.floating-panel,#viewport-1-winner-nav,.top-group,dialog,#scene-bar');
   const reduced = matchMedia('(prefers-reduced-transparency: reduce)');
   const sizes = new WeakMap();
+  const scene = document.getElementById('scene');
   const observer = new ResizeObserver(entries => {
-    for (const {target} of entries) {
+    const targets = entries.some(entry => entry.target === scene) ? panels : entries.map(entry => entry.target);
+    for (const target of targets) {
       const width = target.offsetWidth, height = target.offsetHeight;
       if (!width || !height) continue;
       const radius = Math.min(parseFloat(getComputedStyle(target).borderTopLeftRadius) || 0, width / 2, height / 2);
-      const key = [width, height, radius].join('/');
+      const key = [width, height, radius, innerWidth, innerHeight].join('/');
       if (sizes.get(target) === key) continue;
       sizes.set(target, key);
       const id = 'panel-lens-' + Array.prototype.indexOf.call(panels, target);
@@ -106,13 +110,15 @@ export function initPanelGlass() {
       filter.firstElementChild.setAttribute('href', map);
       const cardFilter = defs.querySelector('#' + id + '-card');
       cardFilter.firstElementChild.setAttribute('href', lensMap(width, height, radius, Math.min(width, height) * .35, true));
-      cardFilter.querySelector('feDisplacementMap').setAttribute('scale', rim * 1.1);
+      // Como no shader, o deslocamento máximo é 6,5% por eixo da janela.
+      cardFilter.querySelector('feDisplacementMap').setAttribute('scale', .13 * Math.max(innerWidth, innerHeight));
       target.style.setProperty('--panel-refraction', 'url(#' + id + ')');
     }
   });
   function sync() {
     observer.disconnect();
     if (document.body.dataset.surfaceStyle === 'glass2' && !reduced.matches) {
+      observer.observe(scene);
       panels.forEach(panel => observer.observe(panel));
     }
   }

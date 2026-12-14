@@ -703,39 +703,22 @@
   height: 100%;
   border-radius: inherit;
 }
-/* O iframe do YouTube só expõe a imagem ao filtro nativo do navegador. */
-.workspace-card:not([data-glass-ready]),
-.workspace:has(#scene-youtube:not([hidden])) .workspace-card-surface {
+.workspace-card:not([data-glass-ready]) {
   background: rgb(40 40 40 / var(--glass-card-tint-dark));
   backdrop-filter: blur(var(--glass-card-blur)) saturate(1.5);
   box-shadow: inset 0 0 0 0.95px rgb(255 255 255 / 45%),
     0 0 0 0.1px rgb(0 0 0 / 17%),
     0 16.5px 36px rgb(0 0 0 / 8%), 0 26.4px 56px rgb(0 0 0 / 8%);
 }
-.workspace:has(#scene-youtube:not([hidden])) .workspace-card-surface {
-  backdrop-filter: var(--card-refraction, blur(var(--glass-card-blur))) saturate(1.5);
-}
-.workspace:has(#scene-youtube:not([hidden])) .workspace-card {
-  display: none;
-}
 
+/* O navegador refrata o vídeo. O canvas transparente mantém a luz e a cor do vidro. */
 @media not (prefers-reduced-transparency: reduce) {
-  /* O navegador compõe o vídeo sob a película. A mesma linha branca
-     contorna os controles largos e os seletores. */
-  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
-    :is(.workspace-glass-button, .glass-select-control [aria-expanded=false]) {
-    background: rgb(255 255 255 / 8%) !important;
-    border: 1px solid rgb(255 255 255 / 32%) !important;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), inset 0 -1px 0 rgb(255 255 255 / 3%) !important;
+  .workspace[data-scene=youtube][data-surface-style=glass2] .workspace-card-surface:has(> [data-glass-ready]) {
+    backdrop-filter: var(--card-refraction, blur(var(--glass-card-blur))) saturate(1.5);
   }
   .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
-    :is(.workspace-button-lens, .glass-select-control [aria-expanded=false]) > canvas {
-    opacity: .22;
-    mix-blend-mode: screen;
-  }
-  .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
-    :is(.workspace-glass-button:active .workspace-button-lens, .glass-select-control [aria-expanded=false]:active) > canvas {
-    opacity: .8;
+    :is(.workspace-glass-button, .glass-select-control [aria-expanded=false])[data-glass-ready] {
+    backdrop-filter: blur(1px) saturate(1.15) !important;
   }
 }
 

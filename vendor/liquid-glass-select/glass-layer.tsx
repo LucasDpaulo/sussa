@@ -49,7 +49,6 @@ import {
   TEMPO_CSS,
   clamp,
   cohesionSoftness,
-  applyVideoControlGlass,
   type GlassLens,
   getGlassEngine,
   lerp,
@@ -562,6 +561,13 @@ export function GlassLayer({
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
+    const panel = host.closest('.floating-panel')
+    const scene = document.getElementById('scene')
+    const snapshotRoot = () => {
+      // While dragging over static dunes, only the wallpaper needs sampling.
+      if (scene && panel?.classList.contains('panel-dragging') && document.body.dataset.scene === 'colors') return scene
+      return (backdrop ? host.closest(backdrop) : null) ?? document.body
+    }
     const clear = material === 'clear'
     let w = 0
     let h = 0
@@ -986,7 +992,7 @@ export function GlassLayer({
             paint: (around, reach) => {
               const r = host.getBoundingClientRect()
               const box = { left: r.left + (r.width - w) / 2 - padX, top: r.top + (r.height - h) / 2 - padTop, width: w + 2 * padX + spare, height: h + padTop + padBottom }
-              drawAround(around, (backdrop ? host.closest(backdrop) : null) ?? document.body, box, reach, {
+              drawAround(around, snapshotRoot(), box, reach, {
                 skip: (el) => el === host || el.hasAttribute('data-glass-skip') || (!!except && el.matches(except)),
                 onStale: dirty,
               })
@@ -1001,7 +1007,7 @@ export function GlassLayer({
                   page.fill = fill
                   back.fillStyle = fill
                   back.fillRect(-padX, -padTop, w + 2 * padX + spare, h + padTop + padBottom)
-                  const root = (backdrop ? host.closest(backdrop) : null) ?? document.body
+                  const root = snapshotRoot()
                   const r = host.getBoundingClientRect()
                   const lx = r.left + (r.width - w) / 2
                   const ly = r.top + (r.height - h) / 2
@@ -1167,9 +1173,6 @@ export function GlassLayer({
           // The host's scale on screen (its own and its ancestors'), without a pull's stretch, which the canvas undoes.
           scale: rect.width / Math.max(w * px, 1e-3),
         }
-        if (document.body.dataset.scene === 'youtube' && host.classList.contains('workspace-glass-button')) {
-          applyVideoControlGlass(lens, pressed || view.held === true, pc)
-        }
         return lens
       },
       drawn: () => {
@@ -1250,6 +1253,16 @@ export function GlassLayer({
     const ro = new ResizeObserver(dirty)
     ro.observe(host)
     // The host's owner resized it by hand and says so (see the top of this file).
+    const onMove = () => {
+      if (panel?.classList.contains('panel-dragging')) {
+        view.repaint = true
+        engine.wake()
+      } else {
+        page.stale = true
+        dirty()
+      }
+    }
+    panel?.addEventListener('glass-move', onMove)
     host.addEventListener('glass-measure', dirty)
     // Content changes (label, selected state) re-check the droplet and colours.
     const mo = new MutationObserver(dirty)
@@ -1267,6 +1280,10 @@ export function GlassLayer({
     // elsewhere on the page is nothing to the glass: it draws nothing.
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target : null
+      // A modal scrolls above the workspace, never behind its glass.
+      const modal = box?.closest('dialog:modal')
+      if (modal && !modal.contains(host)) return
+      if (box?.hasAttribute('data-glass-skip') && !box.contains(host)) return
       if (!box) page.scrolled = true
       else if (box.contains(host)) page.stale = true
       else {
@@ -1294,6 +1311,7 @@ export function GlassLayer({
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
       ro.disconnect()
+      panel?.removeEventListener('glass-move', onMove)
       host.removeEventListener('glass-measure', dirty)
       mo.disconnect()
       removeEventListener('scroll', onScroll, { capture: true })
