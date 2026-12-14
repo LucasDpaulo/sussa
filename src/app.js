@@ -1,3 +1,4 @@
+import { initGlassSliders, syncVolume } from './glass-slider.js';
 import { initAmbience } from './ambience.js';
 import { initialState, advancePomodoro, breakDelay, dayKey, bounds, total, buckets, focusStreak, embedUrl, cycleCount, CYCLE } from './core.js';
 import { Mixer, countdownSeconds, alarmLabels, defaultAlarm } from './audio.js';
@@ -183,7 +184,16 @@ $('#task-date').onchange=()=>{if(!$('#task-date').value)$('#task-date').value=da
 async function syncMixer() {
   for (const [name,value] of Object.entries(state.volumes)) await mixer.set(name,value);
 }
-$$('[data-volume]').forEach(input=>input.oninput=async()=>{state.volumes[input.dataset.volume]=Number(input.value);input.nextElementSibling.value=input.value+'%';$('#custom-audio').volume=state.volumes.master/100;save();try{await syncMixer();}catch{toast('O áudio não está disponível neste navegador.');}});
+$$('[data-volume]').forEach(input => {
+  input.oninput = async () => {
+    const channel = input.dataset.volume;
+    state.volumes[channel] = input.valueAsNumber;
+    syncVolume(input);
+    if (channel === 'master') $('#custom-audio').volume = state.volumes.master / 100;
+    save();
+    try { await syncMixer(); } catch { toast('O áudio não está disponível neste navegador.'); }
+  };
+});
 $('#mute').onclick=async()=>{muted=!muted;await mixer.mute(muted);$('#custom-audio').muted=muted;$('#mute').textContent=muted?'Ativar sons':'Silenciar';window.desktopTray?.setMuted(muted);updateTray();};
 let soundUrl,backgroundUrl;
 $('#sound-file').onchange=e=>{const file=e.target.files[0];if(!file)return;if(soundUrl)URL.revokeObjectURL(soundUrl);soundUrl=URL.createObjectURL(file);$('#custom-audio').src=soundUrl;$('#custom-audio').volume=state.volumes.master/100;};
@@ -228,7 +238,7 @@ function updateAlarmControls(){
   countdownButton.title = selectedAlarm().countdown ? 'Desativar a contagem de 3 segundos' : 'Ativar a contagem de 3 segundos';
   $('#alarm-volume').disabled=silent;
   $('#preview-alarm').disabled=silent||Number($('#alarm-volume').value)===0;
-  $('#alarm-volume-value').textContent=`${$('#alarm-volume').value}%`;
+  syncVolume($('#alarm-volume'));
 }
 $('#alarm-sound').onchange=updateAlarmControls;
 $('#alarm-volume').oninput=updateAlarmControls;
@@ -241,6 +251,7 @@ showSavedTimerSettings();
 initNotes({state,save,canEdit:()=>owned});
 initAmbience({state, save, mixer, toast, syncVolumes: syncMixer});
 initWorkspace({state, save, toast});
+initGlassSliders();
 updateTray = initTray({
   state,
   toggleTimer: () => $('#toggle-timer').onclick(),

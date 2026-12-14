@@ -1,3 +1,4 @@
+import { syncRange, syncTimeline } from './glass-slider.js';
 import { icon } from './interface.js';
 
 // Barra discreta no rodapé para o vídeo de fundo do YouTube: tocar/pausar, volume, enquadramento e qualidade.
@@ -11,31 +12,30 @@ export function initSceneBar({ preferences, save, isVideoScene, isPaused, toggle
   bar.id = 'scene-bar'; bar.className = 'workspace-chrome'; bar.hidden = true;
   bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Controles do vídeo de fundo');
   bar.innerHTML = `<button type="button" id="bar-play"></button>
+    <span id="bar-timeline" hidden>
+      <span id="bar-time"></span>
+      <input type="range" id="bar-seek" data-timeline min="0" step="1" aria-label="Posição do vídeo">
+      <span id="bar-duration"></span>
+    </span>
+    <span class="bar-divider" aria-hidden="true"></span>
     <span class="bar-audio"><button type="button" id="bar-mute"></button>
       <span class="bar-volume-popover">
         <input type="range" aria-orientation="vertical" id="bar-volume" min="0" max="100" aria-label="Volume do vídeo de fundo">
       </span>
     </span>
-    <span id="bar-timeline" hidden><input type="range" id="bar-seek" min="0" step="1" aria-label="Posição do vídeo"><span id="bar-time"></span></span>
-    <span class="bar-divider" aria-hidden="true"></span><button type="button" id="bar-fit"></button><span id="bar-quality"></span>`;
+    <button type="button" id="bar-fit"></button><span id="bar-quality"></span>`;
   document.body.append(bar);
   const $ = selector => bar.querySelector(selector);
   let frame = null, info = {}, lastVolume = 50;
 
-  const timeline = $('#bar-timeline'), slider = $('#bar-seek'), time = $('#bar-time');
+  const timeline = $('#bar-timeline'), slider = $('#bar-seek'), time = $('#bar-time'), duration = $('#bar-duration');
   let editingTime = false;
-  function stamp(seconds) {
-    const whole = Math.floor(seconds);
-    return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
-  }
   function updateTimeline() {
     timeline.hidden = !Number.isFinite(info.duration) || info.duration <= 0 || Boolean(info.videoData?.isLive);
     if (timeline.hidden) return;
     slider.max = Math.floor(info.duration);
     if (!editingTime) slider.value = Math.floor(info.currentTime || 0);
-    slider.style.setProperty('--fill', `${100 * Number(slider.value) / info.duration}%`);
-    time.textContent = stamp(Number(slider.value)) + ' / ' + stamp(info.duration);
-    slider.setAttribute('aria-valuetext', time.textContent);
+    syncTimeline(slider, time, info.duration, duration);
   }
   slider.oninput = () => { editingTime = true; updateTimeline(); };
   slider.onchange = () => {
@@ -87,7 +87,7 @@ export function initSceneBar({ preferences, save, isVideoScene, isPaused, toggle
     $('#bar-mute').title = volume ? 'Silenciar vídeo' : 'Ativar som do vídeo';
     $('#bar-mute').setAttribute('aria-label', $('#bar-mute').title);
     $('#bar-volume').value = volume;
-    $('#bar-volume').style.setProperty('--fill', `${volume}%`);
+    syncRange($('#bar-volume'));
     const contain = preferences.sceneFit === 'contain';
     $('#bar-fit').innerHTML = icon(contain ? 'fitCover' : 'fitContain');
     $('#bar-fit').title = contain ? 'Preencher a tela (corta as bordas)' : 'Mostrar o vídeo inteiro';

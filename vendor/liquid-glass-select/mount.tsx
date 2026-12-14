@@ -1,3 +1,4 @@
+export { mountSlider } from './controls/slider';
 import { createRoot } from 'react-dom/client';
 import { GlassLayer } from './glass-layer';
 import { GlassCard } from './glass-card';

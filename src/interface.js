@@ -62,6 +62,8 @@ export function initDialogs() {
 }
 
 const paths = {
+  fullscreen: '<path d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4"/>',
+  appearance: '<circle cx="12" cy="12" r="3.2"/><path d="M10 3h4l.6 2.2 1.8 1 2.2-.6 2 3.5-1.6 1.6v2.6l1.6 1.6-2 3.5-2.2-.6-1.8 1L14 21h-4l-.6-2.2-1.8-1-2.2.6-2-3.5L5 13.3v-2.6L3.4 9.1l2-3.5 2.2.6 1.8-1Z"/>',
   hero: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6M12 2v3"/>',
   notes: '<rect x="4" y="3" width="16" height="18" rx="4"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   tasks: '<rect x="4" y="4" width="16" height="17" rx="4"/><path d="m8 12 3 3 5-6M9 4V2h6v2"/>',

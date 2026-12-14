@@ -99,7 +99,7 @@ app.whenReady().then(async () => {
       bar.listen(frame);
       window.dispatchEvent(new MessageEvent('message', {origin:'https://www.youtube-nocookie.com', source:frame.contentWindow,
         data:JSON.stringify({event:'infoDelivery',info:{duration:300,currentTime:90}})}));
-      if ($('#bar-time').textContent !== '1:30 / 5:00' || $('#bar-timeline').hidden) throw Error('Timeline missing');
+      if ($('#bar-time').textContent !== '1:30' || $('#bar-duration').textContent !== '5:00' || $('#bar-seek').getAttribute('aria-valuetext') !== '1:30 / 5:00' || $('#bar-timeline').hidden) throw Error('Timeline missing');
       $('#bar-seek').value = 12;
       $('#bar-seek').dispatchEvent(new Event('change'));
       if (sought !== 12) throw Error('Seeking backward failed');

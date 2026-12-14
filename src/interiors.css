@@ -777,3 +777,75 @@
     background: #ffffff24;
   }
 }
+
+/* The range stays in the layout in every theme. Only Glass 2 draws a second surface. */
+.workspace :is(.sound-row, .alarm-volume) output {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.glass-slider { display: contents; }
+.glass-slider > canvas { display: none; }
+@media not (forced-colors: active) {
+  .workspace[data-surface-style=glass2] .glass-slider {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    touch-action: pan-y;
+    cursor: pointer;
+  }
+  .workspace[data-surface-style=glass2] #timer-config .glass-slider { flex: 1; }
+  .workspace[data-surface-style=glass2] #scene-bar .glass-slider:not(.vertical) { margin: 0 9px; }
+  .workspace[data-surface-style=glass2] .glass-slider.vertical { touch-action: pan-x; }
+  .workspace[data-surface-style=glass2] .glass-slider:has(canvas) input[type=range] {
+    position: relative;
+    z-index: 1;
+    appearance: none;
+    margin: 0 !important;
+    padding: 0;
+    min-width: 0;
+    opacity: 0;
+    cursor: grab;
+    touch-action: inherit;
+  }
+  .workspace[data-surface-style=glass2] .glass-slider:has(canvas):not(.vertical) input[type=range] { height: 28px !important; }
+  .workspace[data-surface-style=glass2] .glass-slider:has(canvas) input[type=range]::-webkit-slider-thumb {
+    appearance: none;
+    width: 2px !important;
+    height: 2px !important;
+    margin: 0;
+    border: 0;
+  }
+  .workspace[data-surface-style=glass2] .glass-slider:has(canvas) input[type=range]::-moz-range-thumb {
+    width: 2px;
+    height: 2px;
+    border: 0;
+  }
+  .workspace[data-surface-style=glass2] .glass-slider > canvas {
+    display: block;
+    position: absolute;
+    top: calc(50% - var(--slider-pad));
+    left: calc(-1 * var(--slider-pad));
+    max-width: none;
+    pointer-events: none;
+    --glass-surface: #505560;
+  }
+  .workspace[data-surface-style=glass2] #scene-bar .glass-slider > canvas { pointer-events: none !important; }
+  .workspace[data-surface-style=glass2] .glass-slider.vertical > canvas {
+    left: calc(50% - var(--slider-pad));
+    top: calc(100% - var(--slider-pad));
+    transform-origin: var(--slider-pad) var(--slider-pad);
+    rotate: -90deg;
+  }
+  .glass-slider:has(input:focus-visible) { outline: 2px solid #99d6ff; outline-offset: 2px; border-radius: 99px; }
+  .glass-slider input:disabled + canvas { opacity: .45; }
+}
+
+#file-controls { display: none; }
+.workspace[data-surface-style=glass2] #custom-audio:has(+ #file-controls:not([hidden])) { display: none; }
+.workspace[data-surface-style=glass2] #file-controls:not([hidden]) { display: block; margin-top: 12px; }
+.file-progress { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 10px; }
+.workspace #file-controls .file-progress button { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+.file-progress button svg { width: 17px; height: 17px; }
+.file-progress > span:last-child { font-size: 11px; font-variant-numeric: tabular-nums; }
