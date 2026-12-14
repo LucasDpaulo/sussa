@@ -177,6 +177,8 @@ export type GlassLens = {
   }
   /** Rim light leans towards the cursor. */
   fillOpacity?: number
+  /** Draw the labels outside the lens too, so translucent tabs need no DOM text underneath. */
+  tabLabels?: boolean
   hoverRim?: boolean
   cursorLight: boolean
   /**
@@ -918,7 +920,7 @@ uniform vec4 uBlob;
 uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
 uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
 uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
-uniform float uLightMix, uEdgeClear, uHoverRim, uFillOpacity;
+uniform float uLightMix, uEdgeClear, uHoverRim, uFillOpacity, uTabLabels;
 uniform vec3 uSurface, uColor, uBorder;
 uniform float uBorderWidth, uBorderAlpha;
 // An outline (GlassLens.outline): its colour and opacity, and its width.
@@ -1287,6 +1289,10 @@ void main() {
   // stops here, before the bevel, the bend and the light are worked out.
   float aa = max(fwidth(dist) * (uFillOpacity < 1.0 ? 0.5 : 1.0), 1e-4);
   outsideCol *= uFillOpacity;
+  if (uTabLabels > 0.5) {
+    vec4 label = textureLod(uBack, gl_FragCoord.xy / uSize, 0.0);
+    outsideCol = label + outsideCol * (1.0 - label.a);
+  }
   float mask = 1.0 - smoothstep(-aa, aa, dist);
   // Past the line, the neighbour's own canvas draws the body: here only this glass's share of the
   // shadow the two cast together. Along the line the two canvases cross-fade over a few px: the
@@ -1608,6 +1614,12 @@ void main() {
   float rim = smoothstep(-1.6 * uCssPx - aa, -1.6 * uCssPx + aa, dist);
   glass = mix(glass, vec3(1.0), rim * smoothstep(-0.25, 0.8, rimFacing) * uHoverRim);
   float surfaceAlpha = mix(uFillOpacity, 1.0, smoothstep(-lineWidth - aa, -lineWidth + aa, dist));
+  if (uTabLabels > 0.5) {
+    // Keep the refracted type and highlights bright over the live background.
+    vec3 highlight = glass - mix(uSurface, uColor, uFrost);
+    float light = smoothstep(0.0, 0.65, max(max(highlight.r, highlight.g), highlight.b));
+    surfaceAlpha = mix(uFillOpacity, 1.0, light);
+  }
   vec4 face = vec4(clamp(glass, 0.0, 1.0), 1.0);
   if (uVideoTint >= 0.0) {
     // Invert "face over 50% gray" into premultiplied RGBA, keeping enough
@@ -2683,6 +2695,7 @@ function createEngine(): GlassEngine | null {
     set('uLightDir', Math.cos(aim), Math.sin(aim))
     set('uLightMix', lightMix)
     set('uFillOpacity', clamp(m.fillOpacity ?? 1))
+    set('uTabLabels', m.tabLabels && r ? 1 : 0)
     set('uHoverRim', m.hoverRim ? lightMix : 0)
     const glow = m.glow ?? flashOf(v)
     set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0))
@@ -2785,7 +2798,7 @@ function createEngine(): GlassEngine | null {
       frostPassHeld = 0
     }
     // Only where this frame is anything but empty (see `shownOf`): the rest of the canvas is cleared.
-    const only = shownOf(m, dpr, devW, devH, count, !!glow?.halo)
+    const only = m.tabLabels ? null : shownOf(m, dpr, devW, devH, count, !!glow?.halo)
     if (only) {
       gl.enable(gl.SCISSOR_TEST)
       gl.scissor(only.x, devH - only.y - only.h, only.w, only.h)

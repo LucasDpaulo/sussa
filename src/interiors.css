@@ -852,3 +852,53 @@
 .workspace #file-controls .file-progress button { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
 .file-progress button svg { width: 17px; height: 17px; }
 .file-progress > span:last-child { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* GlassLens draws the moving highlight and refracts the labels above the buttons. */
+.workspace[data-surface-style=glass2] :is(.mode-tabs, #youtube-catalog .yt-tabs).liquid-tabs[data-tab-lens] {
+  --tab-lens-color: rgb(78 83 92);
+  background: transparent !important;
+  border-radius: 999px;
+}
+.workspace[data-surface-style=glass2] .liquid-tabs[data-tab-lens] > button[aria-pressed=false],
+.workspace[data-surface-style=glass2] .liquid-tabs[data-tab-lens][data-glass-traveling] > button {
+  color: #d0d1d4 !important;
+}
+.workspace .liquid-tabs[data-tab-lens] > .liquid-mode-indicator { display: none }
+.workspace .liquid-tabs[data-tab-lens] > button { position: relative; isolation: isolate }
+.workspace .liquid-tabs .tab-lens-viewport {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 30;
+}
+.workspace .yt-tabs .tab-lens-viewport { overflow: clip }
+.workspace .liquid-tabs .tab-lens {
+  position: absolute;
+  z-index: 30;
+  pointer-events: none;
+  max-width: none;
+  width: 0;
+  height: 0;
+}
+.workspace .liquid-tabs [data-glass-highlight] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #ffffff18, transparent 52%, #ffffff09), rgb(138 158 182 / 24%);
+  border: 1px solid var(--glass-control-edge, #ffffff60);
+  box-shadow: inset 0 1px 2px #ffffff26, inset 0 -1px 1px #ffffff12;
+  backdrop-filter: blur(2px) saturate(125%);
+}
+/* The lens and native labels share the same spring, with no second transition. */
+.workspace .liquid-tabs[data-glass-moving] .tab-lens {
+  opacity: var(--tab-lens-weight, 1);
+}
+.workspace .liquid-tabs[data-glass-moving] > button {
+  opacity: calc(1 - var(--tab-lens-weight, 1));
+  transition: none;
+  cursor: grabbing;
+}

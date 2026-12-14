@@ -1,3 +1,4 @@
+import { mountTabLens } from './vendor/liquid-glass-select.js';
 // @ybouane/liquidglass 1.0.3 (MIT), bundle local para uso offline.
 import { LiquidGlass } from './vendor/ybouane-liquidglass.js';
 
@@ -17,7 +18,7 @@ export function initLiquidGlass() {
   const reduced = matchMedia('(prefers-reduced-transparency: reduce)');
 
   function alignSelection(tabs) {
-    if (tabs.classList.contains('liquid-held')) return;
+    if (tabs.hasAttribute('data-tab-lens') || tabs.classList.contains('liquid-held')) return;
     const selected = tabs.querySelector('button.active,button[aria-pressed=true]');
     if (!selected) return;
     tabs.style.setProperty('--selection-left', `${selected.offsetLeft}px`);
@@ -34,14 +35,34 @@ export function initLiquidGlass() {
     indicator.className = 'liquid-mode-indicator';
     indicator.setAttribute('aria-hidden', 'true');
     tabs.prepend(indicator);
-    alignSelection(tabs);
+    let unmount;
+    function updateLens() {
+      const enabled = document.body.dataset.surfaceStyle === 'glass2' && !reduced.matches;
+      if (enabled && !unmount) unmount = mountTabLens(tabs);
+      if (!enabled && unmount) { unmount(); unmount = undefined; }
+      alignSelection(tabs);
+    }
+    updateLens();
+    new MutationObserver(updateLens).observe(document.body, {attributes:true, attributeFilter:['data-surface-style']});
+    reduced.addEventListener('change', updateLens);
+    tabs.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      const buttons = [...tabs.querySelectorAll('button:enabled')].filter(b => b.offsetWidth);
+      const index = buttons.indexOf(event.target);
+      if (index < 0) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? buttons[0] : event.key === 'End' ? buttons.at(-1)
+        : buttons[(index + (event.key === 'ArrowLeft' ? -1 : 1) + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    });
     new ResizeObserver(() => alignSelection(tabs)).observe(tabs);
     new MutationObserver(() => alignSelection(tabs)).observe(tabs, {
       subtree: true, attributes: true, attributeFilter: ['class','aria-pressed','hidden']
     });
     let drag, suppressClick = false;
     tabs.addEventListener('pointerdown', event => {
-      if (!glassSelected() || event.button !== 0) return;
+      if (unmount || !glassSelected() || event.button !== 0) return;
       const button = event.target.closest('button.active,button[aria-pressed=true]');
       if (!button) return;
       const buttons = [...tabs.querySelectorAll('button')].filter(item => !item.hidden && item.offsetWidth);
