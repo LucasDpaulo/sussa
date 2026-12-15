@@ -66,8 +66,10 @@ function updateTimer() {
   $('#timer-progress i').style.width = `${100 - state.remaining / (state.waitingForBreak ? breakDelay : state.durations[state.mode]*60000)*100}%`;
   updateTray();
 }
+let lastTimerDay;
 function tick() {
   if (!owned) return;
+  lastTimerDay = dayKey();
   const previousSecond = Math.ceil(state.remaining / 1000);
   const finished = advancePomodoro(state);
   const second = Math.ceil(state.remaining / 1000);
@@ -86,7 +88,7 @@ function tick() {
   // Com a janela escondida, grava só a cada minuto (o cursor salvo permite recuperar o tempo decorrido).
   const now = Date.now();
   if (finished || !document.hidden || now - lastTickSave >= 60000) { save(); lastTickSave = now; }
-  if (!document.hidden) renderStats();
+  if (!document.hidden && !section('stats').hidden) renderStats();
 }
 function renderTasks() {
   const date = $('#task-date').value;
@@ -185,11 +187,13 @@ async function syncMixer() {
   for (const [name,value] of Object.entries(state.volumes)) await mixer.set(name,value);
 }
 $$('[data-volume]').forEach(input => {
-  input.oninput = async () => {
+  // Persist a drag once when released. Tray commands have no change event.
+  input.onchange = save;
+  input.oninput = async event => {
     const channel = input.dataset.volume;
     state.volumes[channel] = input.valueAsNumber;
     syncVolume(input);
-    save();
+    if (!event) save();
     try { await syncMixer(); } catch { toast('O áudio não está disponível neste navegador.'); }
   };
 });
@@ -259,7 +263,17 @@ updateTray = initTray({
 // Keep pointer clicks quiet visually while preserving keyboard focus indicators.
 document.addEventListener('pointerdown',()=>{document.body.dataset.inputMode='pointer';},true);
 document.addEventListener('keydown',()=>{document.body.dataset.inputMode='keyboard';},true);
-function start(){owned=true;tick();renderTasks();renderMedia();renderStats();setInterval(tick,1000);document.body.dataset.ready="true";}
+section('stats').addEventListener('panel:open', renderStats);
+function start(){
+  owned = true;
+  tick();
+  renderTasks();
+  renderMedia();
+  setInterval(() => {
+    if (state.running || lastTimerDay !== dayKey()) tick();
+  }, 1000);
+  document.body.dataset.ready = 'true';
+}
 if(navigator.locks)navigator.locks.request('sussa-writer',{ifAvailable:true},async lock=>{if(!lock){toast('Outra aba está aberta. Use apenas uma aba para registrar seu foco.');document.body.classList.add('read-only');updateTimer();renderTasks();renderMedia();renderStats();$$('button,input,select,textarea').forEach(el=>el.disabled=true);return;}start();await new Promise(()=>{});});else start();
 document.addEventListener('visibilitychange',()=>{if(owned)tick();});
 window.addEventListener('pagehide',()=>{if(owned){advancePomodoro(state);save();}});

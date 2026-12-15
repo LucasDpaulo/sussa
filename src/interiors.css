@@ -769,6 +769,19 @@
     0 16.5px 36px rgb(0 0 0 / 8%), 0 26.4px 56px rgb(0 0 0 / 8%);
 }
 
+/* Durante o arraste o compositor acompanha o fundo. Ao soltar, o WebGL
+   recalcula a refração uma vez na posição final. */
+@media not (prefers-reduced-transparency: reduce) {
+  .workspace:not([data-scene=youtube]) .panel-dragging > .workspace-card-surface {
+    background: rgb(40 40 40 / var(--glass-card-tint-dark));
+    backdrop-filter: blur(var(--glass-card-blur)) saturate(1.5);
+    box-shadow: inset 0 0 0 1px #ffffff70;
+  }
+  .workspace:not([data-scene=youtube]) .panel-dragging > .workspace-card-surface > .workspace-card {
+    opacity: 0;
+  }
+}
+
 /* O navegador refrata o vídeo. O canvas transparente mantém a luz e a cor do vidro. */
 @media not (prefers-reduced-transparency: reduce) {
   /* A opacidade animada isola os filhos do vídeo. A própria janela deve filtrá-lo. */

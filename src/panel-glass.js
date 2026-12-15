@@ -115,6 +115,13 @@ export function initPanelGlass() {
       target.style.setProperty('--panel-refraction', 'url(#' + id + ')');
     }
   });
+  // Keep the last map stretched while the grip moves. Re-observing the
+  // player schedules a measurement even if the last move already painted.
+  const player = document.getElementById('viewport-1-winner-player');
+  player.addEventListener('resize-start', () => observer.unobserve(player));
+  player.addEventListener('resize-end', () => {
+    if (!reduced.matches) observer.observe(player);
+  });
   function sync() {
     observer.disconnect();
     if (!reduced.matches) {

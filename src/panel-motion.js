@@ -50,5 +50,7 @@ export function panelMotion(width, height, radius, open, previous) {
     state.visibility = open ? Math.min(1, state.visibility + dt / .06)
       : Math.min(state.visibility, smooth(.004, .08, lead.x));
   }
-  return {frames, duration: (frames.length - 1) * dt * 1000};
+  // Play the sampled curve faster without losing frames when reversing it.
+  const speed = open ? 1.35 : 1.25;
+  return {frames, duration: (frames.length - 1) * dt * 1000 / speed};
 }

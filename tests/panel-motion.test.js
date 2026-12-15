@@ -24,3 +24,14 @@ test('reversing a moving panel keeps its position, velocity and opacity', () => 
   const reopened = panelMotion(350, 680, 28, true, closing[5].state);
   assert.deepEqual(reopened.frames[0], closing[5]);
 });
+
+test('panel content appears promptly and the spring has time to settle', () => {
+  for (const [width, height] of [[344, 174], [350, 680], [580, 600]]) {
+    const {frames, duration} = panelMotion(width, height, 28, true);
+    const first = frames.findIndex(frame => frame.state.content > 0);
+    assert.ok(first >= 0 && first * duration / (frames.length - 1) < 100);
+    assert.ok(duration >= 700 && duration <= 900);
+    const closing = panelMotion(width, height, 28, false).duration;
+    assert.ok(closing >= 350 && closing <= 500);
+  }
+});

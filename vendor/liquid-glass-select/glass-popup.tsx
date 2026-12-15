@@ -300,12 +300,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let glowLevel = 0
   let hovered = false
   let pressed = false
-  /**
-   * Opened or shut from the keyboard (Enter, Space, an arrow, Escape, a choice made with Enter),
-   * the surface is there or gone at once, with no motion: a key is pressed many times a day and
-   * motion would only make it feel slow. A pointer keeps the whole motion. `byKey` is whether the
-   * last press anywhere was a key; `wasOpen` the state the popup was last seen in.
-   */
+  // Keyboard changes normally snap. Escape folds a morphing surface back
+  // into its trigger just like a pointer click, unless motion is reduced.
   let byKey = false
   let wasOpen = false
   /** The swell that greets the popup's return: seconds of it left, and whether the popup was shut a frame ago. */
@@ -551,7 +547,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const r = host.getBoundingClientRect()
     const sc = Math.max(0.5, Number(swScale.x.toFixed(4)))
     const stretch = { x: triggerView?.pulled?.sx ?? 1, y: triggerView?.pulled?.sy ?? 1 }
-    const a = sc === 1 && stretch.x === 1 && stretch.y === 1 ? r : new DOMRect(r.left + (r.width - host.offsetWidth) / 2, r.top + (r.height - host.offsetHeight) / 2, host.offsetWidth, host.offsetHeight)
+    // A floating panel scales the entire trigger while unfolding. Its canvas
+    // inherits that scale, so measure the button in its own layout coordinates.
+    const unfolding = host.closest('[data-unfolding]')
+    const a = !unfolding && sc === 1 && stretch.x === 1 && stretch.y === 1 ? r : new DOMRect(r.left + (r.width - host.offsetWidth) / 2, r.top + (r.height - host.offsetHeight) / 2, host.offsetWidth, host.offsetHeight)
     if (a.width < 2 || a.height < 2) return null
     glowSmall = smallness(a.width, a.height)
     const sk = lerp(1, Math.min(PRESS_SCALE, maxScale()), clamp(swPress.x, -0.12, 1.15))
@@ -1063,7 +1062,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     const pages = [page]
     const advance = (dt: number, still: boolean): boolean => {
       const goal = isOpen() ? 1 : 0
-      const live = !!panelRect()
+      const live = !!content && !content.hidden && !!panelRect()
       if (still) {
         open.x = cross.x = calm.x = drop.x = goal
         open.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0
@@ -1418,8 +1417,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       dirty()
     }
     // What last pressed anything on the page: a key or a pointer (see `byKey`).
-    const onKey = () => {
-      byKey = true
+    const onKey = (event: KeyboardEvent) => {
+      byKey = !(morphs && event.key === 'Escape')
     }
     const onPointer = () => {
       byKey = false
@@ -1439,6 +1438,8 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       dirty()
     })
     io.observe(el)
+    const panel = el.closest('.floating-panel')
+    panel?.addEventListener('glass-move', dirty)
     const ro = new ResizeObserver(dirty)
     ro.observe(el)
     // A scroll changes what lies behind, never the glass: colours and sizes are not read again.
@@ -1470,6 +1471,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       e.remove(view)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       io.disconnect()
+      panel?.removeEventListener('glass-move', dirty)
       ro.disconnect()
       removeEventListener('scroll', onScroll, { capture: true })
       for (const p of pages) clearTimeout(p.timer)
@@ -1503,7 +1505,11 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       visible: el.hasAttribute('data-open'),
       // The light around a choice is the engine's on a growing surface; the others bring their own (see `light`).
       choices: grows,
-      step: () => moving,
+      step: () => {
+        const settled = view.animatingPopup && !moving
+        view.animatingPopup = moving
+        return moving || !!settled
+      },
       lens: (refresh) => {
         if (refresh) readColours()
         const s = shape()

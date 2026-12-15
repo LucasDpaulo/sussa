@@ -217,6 +217,8 @@ export type GlassView = {
    * itself has not, as on scroll: the layers are painted again, sizes and colours are not re-read.
    */
   repaint?: boolean
+  /** Limit the glass texture only while a large popup is moving. */
+  animatingPopup?: boolean
   visible: boolean
   /** Advance springs; return true while anything still moves. */
   step: (dt: number, reducedMotion: boolean) => boolean
@@ -305,6 +307,7 @@ export type GlassEngine = {
 /** Damped spring. `omega` = speed (rad/s), `zeta` = damping ratio (< 1 bounces). Returns true while moving. */
 export type Spring = { x: number; v: number }
 export function stepSpring(s: Spring, target: number, { omega, zeta }: { omega: number; zeta: number }, dt: number) {
+  if (s.x === target && s.v === 0) return false
   const d = s.x - target
   if (zeta > 0.9995) {
     const b = s.v + omega * d
@@ -1968,6 +1971,9 @@ function createEngine(): GlassEngine | null {
     onBlob: boolean
   }
   const lights = new Map<GlassView, Lit>()
+  // Track the previous targets too, so a departing light is cleared once.
+  let pointerTarget: EventTarget | null = null
+  const illuminated = new WeakSet<GlassView>()
   let relit = false
   const hostOf = (v: GlassView) => v.host ?? v.canvas.parentElement
   /** The pointer is on this glass: inside its body, and on its host (not on something lying over it). */
@@ -2183,14 +2189,14 @@ function createEngine(): GlassEngine | null {
   }
 
   /** The way the cursor light comes from for a lens (uLightDir, as an angle), and how much the rim leans to it (uLightMix). */
-  const aimOf = (m: GlassLens) => {
+  const aimOf = (v: GlassView, m: GlassLens) => {
     const dx = pointer.x - m.screenX
     const dy = pointer.y - m.screenY
     const d = Math.hypot(dx, dy)
     // The light turns in half-degree steps (one step is less than a level of rim light on an
     // 8-bit screen), and stays put while it is off: a cursor moving far away, or over glass
     // without cursor light, leaves the frame as it is.
-    const mix = m.cursorLight ? pointer.mix : 0
+    const mix = m.cursorLight && illuminated.has(v) ? pointer.mix : 0
     const aim = mix > 0 && d > 0.5 ? (Math.round(Math.atan2(dy, dx) * (360 / Math.PI)) * Math.PI) / 360 : -Math.PI / 2
     return { aim, mix }
   }
@@ -2286,7 +2292,7 @@ function createEngine(): GlassEngine | null {
     out.push(b.r * to, b.fr * to, Math.max(k * to, 1e-3), Math.max(m.bevel, 2) * b.du * to)
     out.push(m.color[0], m.color[1], m.color[2], r ? clamp(r.frost) : 0)
     out.push(line[0], line[1], line[2], width > 0 ? clamp(m.borderAlpha ?? 1) : 0)
-    out.push((r?.refract ?? 0) * b.du * to, r ? 1 : 0, width * b.g * to, aimOf(m).aim)
+    out.push((r?.refract ?? 0) * b.du * to, r ? 1 : 0, width * b.g * to, aimOf(b.v, m).aim)
     out.push(m.shadow * m.strength, m.shadowSoftness * b.du * to, m.shadowOffset * b.du * to, b.du * to)
     const shapeB = mirrorShapeOf(m)
     const mine = mirrorOf(a.m)
@@ -2465,7 +2471,10 @@ function createEngine(): GlassEngine | null {
       st.width = `${m.width}px`
       st.height = `${m.height}px`
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    // Labels are DOM elements and stay at native resolution. Draw the moving
+    // glass at a bounded cost, then restore the full resolution on landing.
+    const maxRatio = v.animatingPopup ? Math.max(0.65, Math.sqrt(120000 / (m.width * m.height))) : 2
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, maxRatio)
     const devW = Math.max(2, Math.round(m.width * dpr))
     const devH = Math.max(2, Math.round(m.height * dpr))
     if (v.canvas.width !== devW || v.canvas.height !== devH) {
@@ -2691,7 +2700,7 @@ function createEngine(): GlassEngine | null {
     set('uOutline', ...(m.outline?.color ?? m.color), outlined ? clamp(m.outline!.alpha) : 0)
     set('uOutlineWidth', outlined / unit)
     set('uBorderAlpha', clamp(m.borderAlpha ?? 1))
-    const { aim, mix: lightMix } = aimOf(m)
+    const { aim, mix: lightMix } = aimOf(v, m)
     set('uLightDir', Math.cos(aim), Math.sin(aim))
     set('uLightMix', lightMix)
     set('uFillOpacity', clamp(m.fillOpacity ?? 1))
@@ -2852,8 +2861,7 @@ function createEngine(): GlassEngine | null {
     pointer.mix += (target - pointer.mix) * Math.min(1, dt * 6)
     if (Math.abs(pointer.mix - target) < 0.002) pointer.mix = target
     const relight = pointer.moved || pointer.mix !== before
-    // Pointer capture and modal dialogs restrict lighting to the active surface.
-    const activeSurface = relight ? document.querySelector('dialog:modal, .floating-panel.panel-dragging') : null
+    const dragging = relight && document.querySelector('.floating-panel.panel-dragging')
     pointer.moved = false
     let running = pointer.mix !== target
     busy = ranLast || running
@@ -2886,7 +2894,17 @@ function createEngine(): GlassEngine | null {
       if (melts && v.visible !== shownButtons.has(v)) regroup = true
       if (!v.visible) continue
       const again = v.repaint === true
-      const lightChanged = relight && (!activeSurface || activeSurface.contains(v.canvas))
+      let lightChanged = false
+      if (relight || v.dirty) {
+        const host = v.pressArea ?? hostOf(v)
+        const over = !dragging && pointerTarget instanceof Node && host?.contains(pointerTarget)
+        const leaving = illuminated.has(v) && !over
+        if (over) illuminated.add(v)
+        else illuminated.delete(v)
+        // A press also reaches pointer-transparent surfaces underneath a control.
+        const lit = lights.get(v)
+        lightChanged = !!over || leaving || !!(!dragging && lit && beam.id !== -1 && under(v, lit))
+      }
       if (moving || glowing || v.dirty || again || lightChanged) {
         const refresh = v.dirty
         v.dirty = false
@@ -2944,6 +2962,7 @@ function createEngine(): GlassEngine | null {
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse') return
+      pointerTarget = e.target
       pointer.x = e.clientX
       pointer.y = e.clientY
       pointer.active = true
@@ -2953,6 +2972,7 @@ function createEngine(): GlassEngine | null {
     { passive: true },
   )
   document.documentElement.addEventListener('pointerleave', () => {
+    pointerTarget = null
     pointer.active = false
     pointer.moved = true
     wake()

@@ -174,7 +174,10 @@ export function initWorkspace({state, save, toast}) {
     const panel=panelMap.get(name);
     if(name === 'hero' && !open) dropdown.dismiss();
     panel.dataset.open=String(open);panel.inert=!open;
-    if(open)panel.hidden=false;
+    if(open) {
+      panel.hidden = false;
+      panel.dispatchEvent(new Event('panel:open'));
+    }
     const button=nav.querySelector(`[data-panel="${name}"]`);button.setAttribute('aria-expanded',String(open));button.classList.toggle('active',open);
     if(open){
       panel.style.zIndex=(z+=2);
@@ -207,8 +210,10 @@ export function initWorkspace({state, save, toast}) {
     panel.addEventListener('pointerdown', e => {
       finishPanelMotion(panel);
       suppressDragClick = false;
-      panel.style.zIndex = (z += 2);
-      positionGrip(panel);
+      if (Number(panel.style.zIndex) !== z) {
+        panel.style.zIndex = (z += 2);
+        positionGrip(panel);
+      }
       const target = e.target;
       if (e.button !== 0 || !e.isPrimary || document.body.classList.contains('compact-mode')) return;
       if (target.closest('button, a, input, textarea, select, label:not(.sound-row), summary, iframe, audio, video, [contenteditable], [popover], [role=slider], [role=button], [role=option], [draggable=true], .mode-tabs')) return;
@@ -223,7 +228,6 @@ export function initWorkspace({state, save, toast}) {
         const offset = `${x - left}px ${y - top}px`;
         panel.style.translate = offset;
         if (grip) grip.style.translate = offset;
-        panel.dispatchEvent(new Event('glass-move'));
       };
       const {clientX, clientY, pointerId} = e;
       (target.closest('.sound-row') || panel).setPointerCapture(pointerId);
@@ -259,7 +263,7 @@ export function initWorkspace({state, save, toast}) {
       panel.addEventListener('pointermove', move);
       panel.addEventListener('lostpointercapture', end);
     });
-    handle.addEventListener('keydown',e=>{const shifts={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]};if(!shifts[e.key]||e.target!==handle)return;e.preventDefault();const [dx,dy]=shifts[e.key];setPosition(panel,parseFloat(panel.style.left)+dx,parseFloat(panel.style.top)+dy);persistPosition(name,panel);});
+    handle.addEventListener('keydown',e=>{const shifts={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]};if(!shifts[e.key]||e.target!==handle)return;e.preventDefault();const [dx,dy]=shifts[e.key];setPosition(panel,parseFloat(panel.style.left)+dx,parseFloat(panel.style.top)+dy);panel.dispatchEvent(new Event('glass-move'));persistPosition(name,panel);});
     if(name==='player'){
     const grip=document.createElement('button');grip.type='button';grip.className='resize-grip';
     grip.setAttribute('aria-label',`Redimensionar ${labels[name]} com as setas`);
@@ -271,10 +275,32 @@ export function initWorkspace({state, save, toast}) {
       if(e.button!==0)return;e.preventDefault();dragging=true;wake();
       panel.style.zIndex=(z+=2);positionGrip(panel);grip.setPointerCapture(e.pointerId);
       document.body.classList.add('resizing-panel');
+      panel.dispatchEvent(new Event('resize-start'));
       const rect=panel.getBoundingClientRect(),x=e.clientX,y=e.clientY;
-      const move=event=>resizePanel(panel,rect.width+event.clientX-x,rect.height+event.clientY-y);
-      const end=()=>{dragging=false;document.body.classList.remove('resizing-panel');grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',end);grip.removeEventListener('pointercancel',end);persistSize();wake();};
-      grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);
+      let frame = 0, width = rect.width, height = rect.height;
+      const paint = () => {
+        frame = 0;
+        resizePanel(panel, width, height);
+      };
+      const move = event => {
+        if (event.pointerId !== e.pointerId) return;
+        width = rect.width + event.clientX - x;
+        height = rect.height + event.clientY - y;
+        if (!frame) frame = requestAnimationFrame(paint);
+      };
+      const end = event => {
+        if (event.pointerId !== e.pointerId) return;
+        if (frame) { cancelAnimationFrame(frame); paint(); }
+        dragging = false;
+        document.body.classList.remove('resizing-panel');
+        panel.dispatchEvent(new Event('resize-end'));
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('lostpointercapture', end);
+        persistSize();
+        wake();
+      };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('lostpointercapture', end);
     });
     grip.addEventListener('keydown',e=>{
       const delta={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]}[e.key];

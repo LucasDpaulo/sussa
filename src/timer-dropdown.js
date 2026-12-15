@@ -84,6 +84,16 @@ export function initTimerDropdown({panel, trigger, config, form, prepare}) {
     animation.play();
   }
 
+  // Software rendering can take longer than the watchdog interval.
+  // Only force dismissal if the lens has stopped making progress.
+  function watchClose() {
+    const zoom = form.style.getPropertyValue('--glass-zoom');
+    timeout = setTimeout(() => {
+      if (form.style.getPropertyValue('--glass-zoom') === zoom) dismiss();
+      else watchClose();
+    }, 4000);
+  }
+
   function toggle(open) {
     clearTimeout(timeout);
     if (open && config.hidden) {
@@ -103,7 +113,7 @@ export function initTimerDropdown({panel, trigger, config, form, prepare}) {
     } else if (!open) {
       config.dataset.endingStyle = '';
       // GlassPopup finishes the hold animation once the lens reaches the gear.
-      timeout = setTimeout(dismiss, 1200);
+      watchClose();
     }
   }
 

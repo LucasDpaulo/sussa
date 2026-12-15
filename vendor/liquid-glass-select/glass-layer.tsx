@@ -1254,13 +1254,8 @@ export function GlassLayer({
     ro.observe(host)
     // The host's owner resized it by hand and says so (see the top of this file).
     const onMove = () => {
-      if (panel?.classList.contains('panel-dragging')) {
-        view.repaint = true
-        engine.wake()
-      } else {
-        page.stale = true
-        dirty()
-      }
+      page.stale = true
+      dirty()
     }
     panel?.addEventListener('glass-move', onMove)
     host.addEventListener('glass-measure', dirty)
