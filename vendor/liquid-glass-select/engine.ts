@@ -2479,7 +2479,7 @@ function createEngine(): GlassEngine | null {
     const unit = m.unit
     // The trigger and popup split a single lens across two canvases while opening.
     const videoGlass = document.body.dataset.scene === 'youtube' && m.refraction &&
-      (v.canvas.closest('.workspace-card, .workspace-button-lens, .glass-select-control [aria-expanded]') ||
+      (v.canvas.closest('.workspace-card, .workspace-button-lens, .glass-select-control [aria-expanded], #timer-settings-trigger') ||
         v.canvas.parentElement?.hasAttribute('data-glass-popup'))
     const r = videoGlass ? undefined : m.refraction
     /** The layers are the ones this view was last drawn with. */

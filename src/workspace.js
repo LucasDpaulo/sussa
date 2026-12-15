@@ -33,24 +33,32 @@ export function initWorkspace({state, save, toast}) {
   timerRow.append(...timerParts.slice(0,3));
   const timerFooter = document.createElement('div'); timerFooter.className = 'timer-footer';
   timerFooter.append(timerParts[3]);
-  const config = document.createElement('details'); config.id = 'timer-config';
-  config.innerHTML = '<summary aria-label="Configurar tempos do Pomodoro" title="Configurar tempos">⚙</summary>';
-  config.append(settingsForm); timerFooter.append(config);
+  const trigger = document.createElement('button');
+  trigger.id = 'timer-settings-trigger';
+  trigger.title = 'Configurar tempos';
+  trigger.setAttribute('aria-label', 'Configurar tempos do Pomodoro');
+  trigger.setAttribute('aria-controls', 'timer-config');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.textContent = '⚙';
+  timerFooter.append(trigger);
+  const config = document.createElement('div');
+  config.id = 'timer-config';
+  config.hidden = true;
+  config.tabIndex = -1;
+  config.setAttribute('role', 'group');
+  config.setAttribute('aria-label', trigger.getAttribute('aria-label'));
+  config.append(settingsForm);
+  document.body.append(config);
   timerBody.append(timerRow,timerFooter,timerParts[4]);
   hero.append(timerBody);
   // Preserve the existing timer and room handlers while moving their controls.
   const roomActions = document.createElement('div'); roomActions.hidden = true; roomActions.append(...roomButtons); document.body.append(roomActions);
   const dropdown = initTimerDropdown({
-    panel: hero, config, form: settingsForm,
+    panel: hero, trigger, config, form: settingsForm,
     prepare() {
+      wake();
       for (const [mode, value] of Object.entries(state.durations)) settingsForm.elements[mode].value = value;
       settingsForm.dispatchEvent(new Event('settings:open'));
-    },
-    reposition() { restorePosition(hero); wake(); },
-    closedTop(height) {
-      const anchor = preferences.positions.hero;
-      return anchor ? panelPosition(anchor, hero.offsetWidth, height, innerWidth, innerHeight).y
-        : defaultPosition('hero', hero).y;
     }
   });
   const timerRoom = document.createElement('span'); timerRoom.id='timer-room'; timerRoom.className='sr-only';hero.append(timerRoom);
@@ -96,7 +104,7 @@ export function initWorkspace({state, save, toast}) {
   function hideChrome(){
     if(document.body.classList.contains('compact-mode'))return;
     const editing=document.activeElement?.matches('input:not([type="range"]):not([type="checkbox"]):not([type="file"]),textarea,select');
-    if(dragging || document.querySelector('dialog[open]') || config.open || editing) { scheduleHide();return; }
+    if(dragging || document.querySelector('dialog[open]') || !config.hidden || editing) { scheduleHide();return; }
     document.body.classList.add('focus-hidden');
     [nav,bar].forEach(el=>el.inert=true);
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
@@ -164,7 +172,7 @@ export function initWorkspace({state, save, toast}) {
   }
   function setOpen(name,open,animate=true){
     const panel=panelMap.get(name);
-    if(name === 'hero') dropdown.finish();
+    if(name === 'hero' && !open) dropdown.dismiss();
     panel.dataset.open=String(open);panel.inert=!open;
     if(open)panel.hidden=false;
     const button=nav.querySelector(`[data-panel="${name}"]`);button.setAttribute('aria-expanded',String(open));button.classList.toggle('active',open);
@@ -205,7 +213,7 @@ export function initWorkspace({state, save, toast}) {
       if (e.button !== 0 || !e.isPrimary || document.body.classList.contains('compact-mode')) return;
       if (target.closest('button, a, input, textarea, select, label:not(.sound-row), summary, iframe, audio, video, [contenteditable], [popover], [role=slider], [role=button], [role=option], [draggable=true], .mode-tabs')) return;
       e.preventDefault();
-      if (panel === hero) dropdown.finish();
+      if (panel === hero) dropdown.dismiss();
       const {left, top, width, height} = panel.getBoundingClientRect();
       const grip = resizeGrips.get(panel);
       const maxX = innerWidth - width - 8, maxY = innerHeight - height - 8;
@@ -295,6 +303,7 @@ export function initWorkspace({state, save, toast}) {
   $('#reset-layout').onclick=()=>{preferences.positions={};preferences.sizes={};for(const panel of panelMap.values()){panel.style.removeProperty('width');panel.style.removeProperty('height');panel.classList.remove('user-sized');}for(const [name,panel]of panelMap)if(!panel.hidden){const pos=defaultPosition(name,panel);setPosition(panel,pos.x,pos.y);}save();};
   window.addEventListener('resize',()=>{
     for(const panel of panelMap.values()) restorePosition(panel);
+    dropdown.reposition();
   });
 
   // Fundos: vídeo do YouTube (catálogo), trilha na floresta ou fundo neutro. Os dois últimos funcionam sem internet.
@@ -389,7 +398,7 @@ export function initWorkspace({state, save, toast}) {
     syncCards();
   });
   // Abas, seletores, cartões de conteúdo e ferramentas de janela já têm gestos próprios.
-  const separateControls = '.window-handle,.mode-tabs,.room-menu,.glass-select-control,.yt-tabs,.periods,.note-item,.yt-card,.yt-star,.resize-grip,.close-button,.info-button,.room-menu-trigger,[data-glass-popup],[data-panel],[data-room],#compact-tools,#window-controls';
+  const separateControls = '#timer-settings-trigger,.window-handle,.mode-tabs,.room-menu,.glass-select-control,.yt-tabs,.periods,.note-item,.yt-card,.yt-star,.resize-grip,.close-button,.info-button,.room-menu-trigger,[data-glass-popup],[data-panel],[data-room],#compact-tools,#window-controls';
   function observeAction(button) {
     if (!button.closest('.floating-panel,dialog,#workspace-bar,#scene-bar') || button.closest(separateControls)) return;
     button.classList.add('workspace-glass-button');
@@ -421,11 +430,14 @@ export function initWorkspace({state, save, toast}) {
   reducedTransparency.addEventListener('change', syncCards);
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
-    if(config.open){dropdown.close();config.querySelector('summary').focus();return;}
+    if (!config.hidden) {
+      if (!e.defaultPrevented && !document.querySelector('[data-settings-select][data-open]')) dropdown.close();
+      return;
+    }
     const top=[...panelMap].filter(([,p])=>p.dataset.open==='true').sort((a,b)=>Number(b[1].style.zIndex)-Number(a[1].style.zIndex))[0];
     if(top){e.preventDefault();setOpen(top[0],false);}
   });
-  initCompact({toast,state});
+  initCompact({toast, state, dismissTimerSettings: dropdown.dismiss});
   initLocalBackground(spaces, {
     restore: preferences.scene === 'local',
     apply(url, selected) {

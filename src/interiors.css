@@ -327,13 +327,60 @@
   box-shadow:inset 0 1px 0 #eff6ff1a!important;
   color:#f3f6fc;
 }
-.workspace[data-surface-style=glass2] #timer-config #settings-form{
-  background:linear-gradient(155deg,#ffffff0d,#22283212)!important;
-  backdrop-filter:none!important;
-  -webkit-backdrop-filter:none!important;
-  border-color:#ffffff38;
-  box-shadow:inset 0 1px 0 #ffffff12;
-  color:#fff;
+.workspace[data-surface-style=glass2] #timer-config {
+  /* O conteúdo animado precisa caber nos cantos antes de o zoom terminar. */
+  --timer-inset: 12px;
+  max-width: calc(100vw - 24px);
+  padding: var(--timer-inset);
+  border-radius: 28px;
+  color: white;
+}
+.workspace[data-surface-style=glass2] #timer-config #settings-form {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: calc(17px - var(--timer-inset));
+  max-height: calc(var(--timer-available, 100dvh) - 2 * var(--timer-inset));
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: white;
+}
+.workspace[data-surface-style=glass2] #timer-config :is(.duration-settings, .alarm-settings) legend {
+  font: 600 13px/1.3 var(--ui-font);
+}
+.workspace[data-surface-style=glass2] #timer-config :is(input[type=number], .alarm-actions button, .primary) {
+  border-radius: 999px;
+  background: var(--glass-control-fill);
+  border: 1px solid var(--glass-control-edge);
+}
+.workspace[data-surface-style=glass2] #timer-config .alarm-actions button {
+  width: 36px;
+  height: 36px;
+}
+.workspace[data-surface-style=glass2] #timer-config :is(button.primary, .alarm-actions button):enabled:hover {
+  background: #ffffff24;
+}
+.workspace[data-surface-style=glass2] #timer-settings-trigger {
+  border-radius: 50%;
+}
+.workspace[data-surface-style=glass2] #timer-settings-trigger[data-glass-morphing] {
+  background: var(--glass-control-fill) !important;
+  box-shadow: inset 0 0 0 1px var(--glass-control-edge) !important;
+}
+.workspace #timer-settings-trigger[data-glass-morphing] > span {
+  filter: none;
+}
+.workspace[data-surface-style=glass2] #timer-config[data-glass-off] {
+  background: rgb(40 40 40 / 30%);
+  backdrop-filter: var(--card-refraction, blur(7px)) saturate(1.5);
+  border: 1px solid #eef4ff4d;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .workspace[data-surface-style=glass2] #timer-config {
+    background: #292f39;
+    backdrop-filter: none;
+  }
 }
 .workspace[data-surface-style=glass2] .floating-panel>.window-handle{
   background:transparent;
@@ -356,7 +403,7 @@
   .workspace[data-surface-style=glass2] :is(#workspace-ui>.floating-panel,#workspace-ui>#viewport-1-winner-nav,.top-group,dialog,#settings,.room-menu,.info-popover,#scene-bar,.bar-volume-popover,#compact-tools){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
 
-.workspace[data-surface-style=glass2] :is(.mode-tabs button,.window-handle,#timer-config>summary){
+.workspace[data-surface-style=glass2] :is(.mode-tabs button,.window-handle,#timer-settings-trigger){
   color:#fff;
   font-weight:600;
   text-shadow:none;
@@ -673,7 +720,15 @@
   box-shadow: none;
   backdrop-filter: blur(7px);
 }
-.workspace[data-scene=youtube] [data-glass-popup][data-glass-skip]:has([role=listbox]) > [data-glass-card-shadow] {
+.workspace #timer-config:not([data-glass-off]) > [data-glass-card-shadow] {
+  backdrop-filter: var(--card-refraction, blur(7px)) saturate(1.5);
+}
+/* Depois da expansão, os seletores podem ultrapassar a área de rolagem. */
+.workspace #timer-config #settings-form:not([style*="--glass-zoom"]) {
+  translate: none;
+  scale: none;
+}
+.workspace[data-scene=youtube] [data-glass-popup][data-glass-skip]:has(> [role=listbox]) > [data-glass-card-shadow] {
   background: rgb(16 23 34 / 38%);
 }
 .workspace [data-glass-popup][data-glass-skip][data-glass-off] > [data-glass-card-shadow] {
@@ -725,7 +780,7 @@
     backdrop-filter: none;
   }
   .workspace[data-scene=youtube][data-surface-style=glass2]:not(.compact-mode)
-    :is(.workspace-glass-button, .glass-select-control [aria-expanded])[data-glass-ready] {
+    :is(.workspace-glass-button, .glass-select-control [aria-expanded], #timer-settings-trigger)[data-glass-ready] {
     backdrop-filter: blur(1px) saturate(1.15) !important;
   }
 }
@@ -772,6 +827,15 @@
   .workspace[data-surface-style=glass2]:not(.compact-mode) :is(#viewport-1-winner-hero, #viewport-1-winner-stats)
     :is(#toggle-timer, #reset, .stats-controls .room-menu-trigger, .stats-footer button):enabled:hover {
     background: #ffffff24;
+  }
+}
+
+/* A luz dos controles fica no timer, fora da superfície do menu. */
+@media not (prefers-reduced-transparency: reduce) {
+  .workspace[data-scene=youtube]:not(.compact-mode) #viewport-1-winner-hero
+    :is(#toggle-timer, #reset, #timer-settings-trigger):not([data-glass-morphing])[data-glass-ready] {
+    background: rgb(218 226 237 / 12%) !important;
+    border-radius: 999px;
   }
 }
 
@@ -839,14 +903,6 @@
   .glass-slider input:disabled + canvas { opacity: .45; }
 }
 
-#file-controls { display: none; }
-.workspace[data-surface-style=glass2] #custom-audio:has(+ #file-controls:not([hidden])) { display: none; }
-.workspace[data-surface-style=glass2] #file-controls:not([hidden]) { display: block; margin-top: 12px; }
-.file-progress { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 10px; }
-.workspace #file-controls .file-progress button { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
-.file-progress button svg { width: 17px; height: 17px; }
-.file-progress > span:last-child { font-size: 11px; font-variant-numeric: tabular-nums; }
-
 /* GlassLens draws the moving highlight and refracts the labels above the buttons. */
 .workspace[data-surface-style=glass2] :is(.mode-tabs, #youtube-catalog .yt-tabs).liquid-tabs[data-tab-lens] {
   --tab-lens-color: rgb(78 83 92);
@@ -896,14 +952,3 @@
   transition: none;
   cursor: grabbing;
 }
-
-.workspace .timer-dropdown-lens {
-  position: absolute;
-  pointer-events: none;
-  box-sizing: border-box;
-  background: linear-gradient(150deg, #eff7ff35, #b2c7e617 60%, #ffffff18);
-  backdrop-filter: blur(8px) saturate(125%);
-  border: 1px solid var(--glass-control-edge);
-  box-shadow: inset 0 1px 3px #ffffff26, 0 0 14px #d7eaff18;
-}
-.workspace #timer-config[open] > summary { z-index: 1 }

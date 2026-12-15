@@ -8,7 +8,7 @@
 - 🗂️ **Salas Estudos e Trabalho**: tarefas e tempo de foco separados por contexto.
 - 📊 **Estatísticas** por dia, semana, mês e ano, com filtro por sala.
 - 📝 **Notas rápidas** com busca, fixação e download em `.txt`.
-- 🌧️ **Sons offline**: chuva binaural, oceano, lareira e ondas Delta e Theta. Também é possível abrir um arquivo de áudio do computador.
+- 🌧️ **Sons offline**: chuva binaural, oceano, lareira e ondas Delta e Theta.
 - 📺 **Vídeos do YouTube como fundo**: catálogo curado com Study with me, Lo-fi e jazz, Mar, Chuva, Floresta, Céu e Cidade, com filtro de dia e noite.
 - 🔋 **Modo na barra** (desktop): a janela some e o tempo fica correndo na barra do sistema, gastando menos bateria. Um clique no tempo mostra a sessão, pausa e controles de volume.
 - 🪟 **Painéis arrastáveis** e **modo foco**, que esconde as ferramentas quando você para de mexer.
@@ -81,7 +81,7 @@ src/
   interiors.css             componentes internos e contraste dos painéis
   liquid-glass.js            lentes LiquidGlass e seleção arrastável
   core.js                   cronômetro e agregação do histórico
-  audio.js, ambience.js     mixer de sons e controles de arquivos locais
+  audio.js                  mixer de sons
   notes.js                  notas com busca
   tray.js                   modo na barra do sistema (desktop)
   youtube.js, youtube-catalog.js  catálogo de vídeos do YouTube

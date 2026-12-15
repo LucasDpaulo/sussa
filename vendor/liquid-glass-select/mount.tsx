@@ -1,6 +1,8 @@
 export { mountTabLens } from './glass-lens';
 export { MENU, MORPH, stepSpring, smooth } from './engine';
 export { mountSlider } from './controls/slider';
+import { createPortal } from 'react-dom';
+import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from './glass-popup';
 import { createRoot } from 'react-dom/client';
 import { GlassLayer } from './glass-layer';
 import { GlassCard } from './glass-card';
@@ -72,23 +74,40 @@ export function mountWorkspaceButton(button: HTMLButtonElement, live: boolean) {
   };
 }
 
+const workspaceGlass = { tint: 0.30, blur: 7, frostEdge: 3 / 7 };
+
 export function mountWorkspaceCard(panel: HTMLElement, live = false) {
   const host = document.createElement('div');
   host.className = 'workspace-card-surface';
   host.setAttribute('aria-hidden', 'true');
   host.dataset.glassSkip = '';
-  const tint = 0.30;
-  const blur = 7;
+  const { tint, blur, frostEdge } = workspaceGlass;
   host.style.setProperty('--glass-card-tint-dark', `${tint * 100}%`);
   host.style.setProperty('--glass-card-blur', `${blur}px`);
   panel.prepend(host);
   const root = createRoot(host);
   root.render(
     <GlassCard live={live} className="workspace-card" tint={tint} blur={blur}
-      optics={{ frostEdge: 3 / blur }} />
+      optics={{ frostEdge }} />
   );
   return () => {
     root.unmount();
     host.remove();
   };
+}
+
+function TimerPopup({ panel }: { panel: HTMLElement }) {
+  const popup = useGlassPopup({ opening: 'morph', from: 'top', cardStyle: workspaceGlass });
+  return <>
+    <GlassPopupAnchor popup={popup} />
+    <span aria-hidden="true">⚙</span>
+    {createPortal(<GlassPopupSurface popup={popup} />, panel)}
+  </>;
+}
+
+export function mountTimerPopup(trigger: HTMLButtonElement, panel: HTMLElement) {
+  trigger.dataset.glassHost = '';
+  panel.dataset.glassPopup = '';
+  panel.dataset.glassSkip = '';
+  createRoot(trigger).render(<TimerPopup panel={panel} />);
 }

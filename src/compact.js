@@ -1,5 +1,5 @@
 // Mantém os elementos reais do timer e do player: nenhuma sessão paralela ou iframe duplicado.
-export function initCompact({ toast, state }) {
+export function initCompact({ toast, state, dismissTimerSettings }) {
   const bridge = window.desktopCompact;
   if (!bridge) return;
   document.body.classList.add('desktop-frameless');
@@ -71,7 +71,7 @@ export function initCompact({ toast, state }) {
     if (snapshot) return;
     snapshot = [...document.querySelectorAll('#workspace-ui > .floating-panel')].map(panel => ({ panel, style: panel.getAttribute('style'), hidden: panel.hidden, inert: panel.inert }));
     document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
-    $('#timer-config').open = false;
+    dismissTimerSettings();
     document.body.classList.add('compact-mode');
     const hero = $('#viewport-1-winner-hero'); hero.hidden = false; hero.inert = false;
     document.dispatchEvent(new Event('workspace:notice'));

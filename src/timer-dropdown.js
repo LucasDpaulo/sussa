@@ -1,141 +1,126 @@
-// GlassPopup's growing menu, adapted for an inline form with a fixed trigger.
-// See vendor/liquid-glass-select/LICENSE.
-import { MENU, smooth, stepSpring } from './vendor/liquid-glass-select.js';
+import { mountTimerPopup, MORPH, smooth, stepSpring } from './vendor/liquid-glass-select.js';
 
-export function menuFrames(open, previous) {
-  const spring = {
-    omega: 2 * Math.PI / (open ? MENU.open : MENU.close),
-    zeta: 1 - (open ? MENU.openBounce : MENU.closeBounce)
-  };
-  const motion = previous ? {...previous} : {x: open ? 0 : 1, v: 0, content: open ? 0 : 1};
+export function menuPosition(panel, width, viewportWidth, viewportHeight) {
+  const left = Math.max(12, Math.min(panel.left + (panel.width - width) / 2, viewportWidth - width - 12));
+  // Keep enough space to scroll when the timer is parked at the bottom.
+  const lift = Math.max(0, Math.min(panel.top - 12, panel.bottom + 10 + 180 + 12 - viewportHeight));
+  const top = panel.bottom + 10 - lift;
+  return {left, top, lift, maxHeight: viewportHeight - top - 12};
+}
+
+// Fallback for browsers without WebGL2.
+export function menuFrames(source, width, height, {dx, dy}) {
+  const lead = {x:0, v:0}, cross = {x:0, v:0}, calm = {x:0, v:0}, drop = {x:0, v:0};
   const frames = [];
   const dt = 1 / 60;
-  for (let i = 0; i < 120; i++) {
-    const p = Math.max(0, motion.x);
-    const rest = Math.abs(p - Number(open)) < .001 && Math.abs(motion.v) < .025;
-    const x = p >= 1 ? p : p ** MENU.follow;
-    const y = p >= 1 ? p : 1 - (1 - p) ** MENU.lead;
-    frames.push({x, y, motion: {...motion}});
-    if (rest) break;
-    stepSpring(motion, Number(open), spring, dt);
-    const reveal = smooth(MENU.contentFrom, MENU.contentTo, motion.x);
-    motion.content = open ? Math.min(reveal, motion.content + dt / MENU.closeFade)
-      : Math.max(0, Math.min(reveal, motion.content - dt / MENU.closeFade));
+  for (let i = 0; i <= 48; i++) {
+    const x = i === 48 ? 1 : cross.x;
+    const y = i === 48 ? 1 : lead.x;
+    const sx = x + (1 - x) * source.width / width;
+    const sy = y + (1 - y) * source.height / height;
+    const offset = i === 48 ? 0 : MORPH.drop * Math.max(0, y - drop.x);
+    frames.push({
+      transform: `translate(${dx * (1 - x)}px, ${dy * (1 - y) - offset}px) scale(${sx}, ${sy})`,
+      opacity: smooth(0, MORPH.contentFade, calm.x),
+      borderRadius: 28 + 110 * (1 - smooth(MORPH.cornersFrom, 1, calm.x)) + 'px'
+    });
+    stepSpring(lead, 1, {omega:MORPH.openSpeed, zeta:MORPH.openDamping}, dt);
+    stepSpring(cross, 1, {omega:MORPH.crossSpeed, zeta:MORPH.crossDamping}, dt);
+    stepSpring(calm, 1, {omega:MORPH.calmSpeed, zeta:1}, dt);
+    if (i * dt >= MORPH.dropDelay - MORPH.openDelay) {
+      stepSpring(drop, 1, {omega:MORPH.dropSpeed, zeta:MORPH.dropDamping}, dt);
+    }
   }
   return frames;
 }
 
-export function initTimerDropdown({panel, config, form, prepare, reposition, closedTop}) {
-  const trigger = config.querySelector('summary');
-  const footer = config.parentElement;
-  let running, closedHeight;
+export function initTimerDropdown({panel, trigger, config, form, prepare}) {
+  form.dataset.glassList = '';
+  mountTimerPopup(trigger, config);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let animation, timeout;
+
+  function reposition() {
+    if (config.hidden) return;
+    panel.style.removeProperty('translate');
+    const bounds = panel.getBoundingClientRect();
+    config.style.width = Math.max(320, bounds.width) + 'px';
+    const pos = menuPosition(bounds, config.offsetWidth, innerWidth, innerHeight);
+    if (pos.lift) panel.style.translate = `0 -${pos.lift}px`;
+    config.style.left = pos.left + 'px';
+    config.style.top = pos.top + 'px';
+    config.style.setProperty('--timer-available', Math.max(60, pos.maxHeight - 2 * config.clientTop) + 'px');
+  }
+
+  function dismiss() {
+    clearTimeout(timeout);
+    animation?.cancel();
+    animation = null;
+    config.hidden = true;
+    config.removeAttribute('data-open');
+    config.removeAttribute('data-ending-style');
+    panel.style.removeProperty('translate');
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+
+  function fallback(open) {
+    if (!animation) {
+      const source = trigger.getBoundingClientRect();
+      const target = config.getBoundingClientRect();
+      const frames = menuFrames(source, target.width, target.height, {
+        dx: source.left + source.width / 2 - target.left - target.width / 2,
+        dy: source.top + source.height / 2 - target.top - target.height / 2
+      });
+      animation = new Animation(new KeyframeEffect(config, frames, {duration:(frames.length - 1) * 1000 / 60, fill:'both'}));
+      animation.onfinish = () => {
+        if (!config.hasAttribute('data-open')) dismiss();
+        else {
+          animation.cancel();
+          animation = null;
+        }
+      };
+    }
+    animation.playbackRate = open ? 1 : -MORPH.closePace;
+    animation.play();
+  }
 
   function toggle(open) {
-    const previous = running?.snapshot();
-    running?.cancel();
-    if (!config.open) {
-      if (!open) return;
-      closedHeight = panel.offsetHeight;
-      config.open = true;
+    clearTimeout(timeout);
+    if (open && config.hidden) {
+      config.hidden = false;
+      form.scrollTop = 0;
       prepare();
       reposition();
     }
-    const finish = () => {
-      if (!open) panel.scrollTop = 0;
-      config.open = open;
-      reposition();
-    };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || panel.hidden) return finish();
-
-    const source = trigger.getBoundingClientRect();
-    const target = form.getBoundingClientRect();
-    const parent = footer.getBoundingClientRect();
-    const frame = panel.getBoundingClientRect();
-    if (!target.width || !target.height) return finish();
-    const frames = menuFrames(open, previous);
-    if (frames.length < 2) return finish();
-    const radius = parseFloat(getComputedStyle(form).borderTopLeftRadius);
-    const panelRadius = getComputedStyle(panel).borderTopLeftRadius;
-    const delta = closedTop(closedHeight) - frame.top;
-    const lens = document.createElement('span');
-    lens.className = 'timer-dropdown-lens';
-    lens.setAttribute('aria-hidden', 'true');
-    footer.append(lens);
-
-    const shell = [], reveal = [], outer = [], scroll = [];
-    const scrollTop = panel.scrollTop;
-    for (const {x, y, motion} of frames) {
-      const p = motion.x;
-      // The gear is on the right. Keep the left-aligned labels soft until
-      // the moving edge is close to their inset.
-      const content = motion.content * smooth(.66, .98, x);
-      const w = source.width + (target.width - source.width) * x;
-      const h = source.height + (target.height - source.height) * y;
-      const left = (source.left - target.left) * (1 - x);
-      const top = (source.top - target.top) * (1 - y);
-      const half = Math.min(w, h) / 2;
-      const own = source.height / 2 + (radius - source.height / 2) * p;
-      const round = Math.max(own, MENU.round * 2 * half);
-      const r = Math.min(half, round + (own - round) * smooth(MENU.roundFrom, MENU.roundUntil, p));
-      shell.push({
-        left: (target.left - parent.left + left) + 'px',
-        top: (target.top - parent.top + top) + 'px',
-        width: w + 'px', height: h + 'px', borderRadius: r + 'px',
-        opacity: smooth(0, MENU.frostTo, p) * (1 - content)
-      });
-      reveal.push({
-        clipPath: `inset(${top}px ${target.width - left - w}px ${target.height - top - h}px ${left}px round ${r}px)`,
-        opacity: content, filter: `blur(${MENU.contentBlur * (1 - content)}px)`
-      });
-      // Reveal the parent glass along with the menu, keeping bottom anchors
-      // in place without resizing the panel or its WebGL canvas each frame.
-      const remaining = Math.max(0, 1 - y);
-      if (scrollTop) scroll.push({transform: `translateY(${scrollTop * remaining}px)`});
-      outer.push({
-        clipPath: `inset(0 0 ${Math.max(0, frame.height - closedHeight) * remaining}px round ${panelRadius})`,
-        transform: `translateY(${delta * remaining}px)`
-      });
+    trigger.setAttribute('aria-expanded', String(open));
+    config.toggleAttribute('data-open', open);
+    config.removeAttribute('data-ending-style');
+    if (open) config.focus({preventScroll:true});
+    if (reduced.matches) {
+      if (!open) dismiss();
+    } else if (config.hasAttribute('data-glass-off')) {
+      fallback(open);
+    } else if (!open) {
+      config.dataset.endingStyle = '';
+      // GlassPopup finishes the hold animation once the lens reaches the gear.
+      timeout = setTimeout(dismiss, 1200);
     }
-    const duration = (frames.length - 1) * 1000 / 60;
-    const options = {duration, fill: 'both'};
-    const surface = form.animate(reveal, options);
-    const animations = [surface, lens.animate(shell, options), panel.animate(outer, options)];
-    if (scrollTop) {
-      for (const child of panel.querySelectorAll(':scope > .timer-body, :scope > .window-handle')) {
-        animations.push(child.animate(scroll, options));
-      }
-    }
-    function cancel() {
-      clearTimeout(timeout);
-      window.removeEventListener('resize', complete);
-      animations.forEach(a => a.cancel());
-      lens.remove();
-      running = null;
-    }
-    function complete() {
-      if (running?.cancel !== cancel) return;
-      cancel();
-      finish();
-    }
-    const timeout = setTimeout(complete, duration + 150);
-    running = {
-      open, cancel, complete,
-      snapshot: () => frames[Math.round(surface.currentTime / duration * (frames.length - 1))].motion
-    };
-    window.addEventListener('resize', complete, {once: true});
-    surface.finished.then(complete, () => {});
   }
 
-  trigger.addEventListener('click', event => {
-    event.preventDefault();
-    toggle(!(running?.open ?? config.open));
+  config.addEventListener('animationend', event => {
+    if (event.target.parentElement === config && event.target.hasAttribute('data-glass-hold')
+      && config.hasAttribute('data-ending-style')) dismiss();
   });
-  config.addEventListener('toggle', () => {
-    if (!config.open) running?.cancel();
-  });
-  form.addEventListener('submit', () => toggle(false));
-  return {
-    close: () => toggle(false),
-    finish: () => running?.complete()
-  };
+  function close() {
+    toggle(false);
+    trigger.focus({preventScroll:true});
+  }
+  trigger.addEventListener('click', () => toggle(!config.hasAttribute('data-open')));
+  document.addEventListener('pointerdown', event => {
+    if (!config.hasAttribute('data-open') || trigger.contains(event.target) || config.contains(event.target)
+      || event.target.closest('[data-glass-popup]')) return;
+    toggle(false);
+  }, true);
+  form.addEventListener('submit', close);
+  return {close, dismiss, reposition};
 }

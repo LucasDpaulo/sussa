@@ -23,12 +23,12 @@ app.whenReady().then(async () => {
         document.querySelector('[data-panel=spaces]').click();
         if (!document.querySelector('#open-youtube') || document.querySelector('#forest-scene, #neutral-scene, #catalog-scene, #apply-ambience, #scene-file, #scene-url')) throw new Error('Ambientes panel not reorganized');
         document.querySelector('[data-panel=sound]').click();
-        if (document.querySelector('#ambience-audio, #ambience-track, #ambience-play, #surface-style')) throw new Error('Retired controls still present');
+        if (document.querySelector('#ambience-audio, #ambience-track, #ambience-play, #sound-file, #custom-audio, #file-controls, #surface-style')) throw new Error('Retired controls still present');
         if (document.body.dataset.surfaceStyle !== 'glass2') throw new Error('Unexpected workspace style');
         const volume = document.querySelector('[data-volume=master]');
         volume.value = '47';
         await volume.oninput();
-        if (!document.querySelector('#custom-audio').muted) throw new Error('Volume changed mute');
+        if (document.querySelector('#mute').textContent !== 'Ativar sons') throw new Error('Volume changed mute');
         document.querySelector('[data-panel=sound]').click();
       }
       const state = JSON.parse(window.desktopStorage.getItem(key));

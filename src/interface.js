@@ -153,7 +153,7 @@ export function initContextHelp() {
     ['#viewport-1-winner-stats', 'Sobre as estatísticas', ['.stats-help', '.stats-footer>span']],
     ['#viewport-1-winner-spaces', 'Sobre os ambientes', ['.panel-content>.hint', '.panel-content>small']],
     ['#viewport-1-winner-player', 'Sobre a mídia', ['.hint']],
-    ['#viewport-1-winner-sound', 'Sobre os sons', ['.hint', 'details>small']],
+    ['#viewport-1-winner-sound', 'Sobre os sons', ['.hint']],
     ['#viewport-1-winner-tasks', 'Sobre as tarefas', ['footer']],
     ['#settings', 'Sobre as configurações', [':scope>p']],
   ];

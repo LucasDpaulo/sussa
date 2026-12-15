@@ -1,23 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuFrames } from '../src/timer-dropdown.js';
+import { menuFrames, menuPosition } from '../src/timer-dropdown.js';
 
-test('timer dropdown leads downward and reveals the form as the glass widens', () => {
-  const frames = menuFrames(true);
-  assert.equal(frames[0].x, 0);
-  assert.equal(frames[0].motion.content, 0);
-  assert.ok(frames.some(({x, y}) => x > 0 && y > x * 2));
-  assert.ok(frames.some(({x}) => x > 1));
-  const end = frames.at(-1);
-  assert.ok(Math.abs(end.x - 1) < .002);
-  assert.equal(end.motion.content, 1);
+test('timer settings sit centered below the Pomodoro panel', () => {
+  const panel = {left: 300, top: 80, width: 340, bottom: 254};
+  const pos = menuPosition(panel, 320, 960, 900);
+  assert.deepEqual(pos, {left: 310, top: 264, lift: 0, maxHeight: 624});
 });
 
-test('closing and reopening the timer dropdown preserves momentum', () => {
-  const start = menuFrames(true)[24];
-  const close = menuFrames(false, start.motion);
-  assert.deepEqual(close[0], start);
-  assert.ok(close[8].motion.content === 0 && close[8].y > 0);
-  assert.deepEqual(menuFrames(true, close[8].motion)[0], close[8]);
-  assert.ok(close.at(-1).x < .002);
+test('a bottom or side anchor leaves room to scroll without covering the timer', () => {
+  for (const left of [0, 20]) {
+    const panel = {left, top: 254, width: 340, bottom: 428};
+    const pos = menuPosition(panel, 320, 360, 440);
+    assert.ok(pos.left >= 12 && pos.left + 320 <= 348);
+    assert.equal(pos.top, panel.bottom - pos.lift + 10);
+    assert.equal(pos.maxHeight, 180);
+    assert.equal(pos.top + pos.maxHeight, 428);
+  }
+});
+
+test('the fallback expands from the gear to the full menu', () => {
+  const frames = menuFrames({width: 36, height: 36}, 300, 450, {dx:120, dy:-260});
+  assert.equal(frames[0].transform, 'translate(120px, -260px) scale(0.12, 0.08)');
+  assert.equal(frames.at(-1).opacity, 1);
+  assert.equal(frames.at(-1).transform, 'translate(0px, 0px) scale(1, 1)');
 });

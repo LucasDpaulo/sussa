@@ -59,7 +59,7 @@ export function initPanelGlass() {
   document.body.append(svg);
   const defs = document.createElementNS(ns, 'defs');
   svg.append(defs);
-  const panels = document.querySelectorAll('#workspace-ui>.floating-panel,#viewport-1-winner-nav,.top-group,dialog,#scene-bar');
+  const panels = document.querySelectorAll('#workspace-ui>.floating-panel,#viewport-1-winner-nav,.top-group,dialog,#scene-bar,#timer-config');
   const reduced = matchMedia('(prefers-reduced-transparency: reduce)');
   const sizes = new WeakMap();
   const scene = document.getElementById('scene');
